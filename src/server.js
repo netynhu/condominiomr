@@ -20,6 +20,8 @@ app.disable('x-powered-by');
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/icone-192.png'));
 app.get('/saude', (req, res) => res.json({ ok: true, faltando }));
+// Tutoriais animados de cada perfil (página pública, para compartilhar com a equipe e os moradores)
+app.get('/tutoriais', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'tutoriais.html')));
 
 // ---------- Webhook da Uazapi (antes do login) ----------
 app.post('/webhook/uazapi/:segredo', express.json({ limit: '5mb' }), (req, res) => {

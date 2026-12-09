@@ -26,6 +26,7 @@
   <% } %>
   <div class="zt-txt"><b><%= titulo %></b><small><%= cfg.nome_predio %></small></div>
   <% if (!(typeof voltar !== 'undefined' && voltar)) { %>
+    <a class="zt-sair" href="/tutoriais#manutencao" target="_blank" rel="noopener" aria-label="Tutoriais"><%- icone('duvidas') %></a>
     <form method="post" action="/sair"><button class="zt-sair" type="submit" aria-label="Sair"><%- icone('sair') %></button></form>
   <% } %>
 </header>

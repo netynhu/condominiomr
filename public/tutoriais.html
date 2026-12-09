@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tutoriais do Condomínio</title>
+<meta name="claude:search" content="Guia animado com os tutoriais do assistente de WhatsApp do condomínio e do painel, separados por perfil: síndico, administração, portaria, manutenção, morador e conselho. Cada tutorial passa num celular animado, com a conversa ou a tela aparecendo passo a passo ao lado da lista de passos. Parecido com um manual em vídeo ou um passo a passo interativo.">
+<meta name="description" content="Tutoriais animados do assistente do condomínio para síndico, administração, portaria, manutenção, moradores e conselho.">
+<link rel="icon" href="/static/icone.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday: um manual de bolso, calmo e direto, para quem não é técnico
+   IDEA o celular de quem usa: cada tutorial acontece de verdade dentro dele, como um vídeo de treinamento
+   PICTURE um celular grande com a conversa do WhatsApp (ou a tela do painel) montando-se passo a passo
+   COLOUR fundo verde-escuro do prédio, papel creme da conversa, verde de mensagem enviada, laranja só no passo da vez
+   TYPE Manrope 800 nos títulos + Inter no texto
+   LAYOUT laptop: perfis e tutoriais na faixa verde, depois passos à esquerda e celular à direita; celular: título, celular, passos */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0f1715);--ink:light-dark(#13201c,#e8efec);--mut:light-dark(#4d5d57,#a5b5af);--band:light-dark(#0d3b31,#0a2a23);--onband:#f1f7f4;--card:light-dark(#ffffff,#18231f);--line:light-dark(#d9d3c6,#2b3833);--acc:light-dark(#d4570f,#ff8a4c);--accsoft:light-dark(#fbe3d4,#3a2316);--wall:light-dark(#ece5d8,#0b1411);--me:light-dark(#d4f5c4,#1f4a37);--bot:light-dark(#ffffff,#1c2925);--link:light-dark(#0b6b56,#6fd3b5)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.topo{background:var(--band);color:var(--onband)}
+.in{max-width:1240px;margin:0 auto}
+.topo p{max-width:62ch;margin:12px 0 0;color:color-mix(in srgb,var(--onband) 82%,transparent)}
+.perfis{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px}
+.pf{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid color-mix(in srgb,var(--onband) 35%,transparent);background:transparent;color:var(--onband);font:600 15px Inter,sans-serif;cursor:pointer}
+.pf[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.pf:hover{border-color:var(--onband)}
+.quem{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.quem span{color:color-mix(in srgb,var(--onband) 85%,transparent);font-size:15px;max-width:70ch}
+.copiar{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--onband) 35%,transparent);background:transparent;color:var(--onband);font:500 14px Inter,sans-serif;cursor:pointer}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:16px}
+.tut{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid color-mix(in srgb,var(--onband) 25%,transparent);background:color-mix(in srgb,var(--onband) 7%,transparent);color:var(--onband);border-radius:12px;padding:10px 12px;min-height:52px;font:500 15px/1.25 Inter,sans-serif;cursor:pointer}
+.tut:hover{border-color:var(--onband)}
+.tut[aria-pressed=true]{background:var(--onband);color:var(--band);font-weight:600}
+.tut .n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--onband) 16%,transparent);font:700 13px Manrope,sans-serif}
+.tut[aria-pressed=true] .n{background:var(--acc);color:#fff}
+.tut .ok{margin-left:auto;font-size:13px;opacity:.8}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.palco{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:clamp(24px,4vw,56px);align-items:start}
+.onde{font-size:14px;color:var(--mut);margin:0 0 6px}
+.onde b{color:var(--link)}
+.resumo{color:var(--mut);margin:10px 0 18px;max-width:60ch}
+.passos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.passo{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;transition:border-color .2s,background .2s}
+.passo .k{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 15px Manrope,sans-serif;border:2px solid var(--line);color:var(--mut)}
+.passo.feito .k{background:var(--band);border-color:var(--band);color:#fff}
+.passo.agora{border-color:var(--acc);background:var(--accsoft)}
+.passo.agora .k{background:var(--acc);border-color:var(--acc);color:#fff}
+.passo p{margin:5px 0 0}
+.dica{margin-top:16px;padding:12px 14px;border-left:4px solid var(--link);background:var(--card);border-radius:0 10px 10px 0;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:center}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.btn.pri{background:var(--band);color:#fff;border-color:var(--band)}
+.btn:hover{border-color:var(--acc)}
+.cel{position:sticky;top:16px;width:100%;max-width:360px;margin:0 auto;border-radius:44px;padding:12px;background:light-dark(#1b2422,#000);box-shadow:0 2px 0 #0004,0 30px 50px -30px #0008}
+.tela{border-radius:34px;overflow:hidden;background:var(--wall);height:600px;display:flex;flex-direction:column}
+.barra{display:flex;align-items:center;gap:10px;padding:16px 14px 10px;background:var(--band);color:#fff;flex:none}
+.av{width:34px;height:34px;border-radius:50%;background:#f1f7f4;color:var(--band);display:grid;place-items:center;font:800 13px Manrope,sans-serif;flex:none}
+.barra b{display:block;font:700 15px Manrope,sans-serif}
+.barra small{font-size:12px;opacity:.8}
+.corpo{flex:1;overflow-y:auto;padding:12px 10px 16px;display:flex;flex-direction:column;gap:6px;scroll-behavior:smooth}
+.msg{max-width:86%;padding:7px 10px 6px;border-radius:12px;font-size:14px;line-height:1.4;box-shadow:0 1px 0 #0002;white-space:pre-line;animation:entra .35s ease-out}
+.eu{align-self:flex-end;background:var(--me);border-top-right-radius:3px}
+.ele{align-self:flex-start;background:var(--bot);border-top-left-radius:3px}
+.msg .h{display:block;text-align:right;font-size:11px;color:var(--mut);margin-top:2px}
+.foto{width:180px;height:120px;border-radius:8px;margin-bottom:4px;background:linear-gradient(160deg,#f6d36b,#e2631b);position:relative;overflow:hidden}
+.foto.caixa{background:linear-gradient(160deg,#d9b48a,#9b6b3d)}
+.foto.lamp{background:linear-gradient(160deg,#3a4a55,#151d22)}
+.foto::after{content:"";position:absolute;left:22%;right:22%;top:24%;bottom:24%;background:#fff;border-radius:4px;opacity:.9}
+.foto.caixa::after{background:none;border:3px solid #6e4a26;border-radius:2px;left:30%;right:30%}
+.foto.lamp::after{left:42%;right:42%;top:20%;bottom:40%;border-radius:50% 50% 30% 30%;background:#c9d3d8;opacity:.6}
+.audio{display:flex;align-items:center;gap:8px;min-width:170px}
+.audio i{flex:1;height:18px;background:repeating-linear-gradient(90deg,var(--mut) 0 2px,transparent 2px 5px);opacity:.6;border-radius:2px}
+.bts{align-self:flex-start;display:grid;gap:4px;width:86%;animation:entra .35s ease-out}
+.bts span{background:var(--bot);color:var(--link);text-align:center;border-radius:10px;padding:7px;font-size:14px;font-weight:600;box-shadow:0 1px 0 #0002}
+.bts span.toque{background:var(--link);color:#fff}
+.sis{align-self:center;background:color-mix(in srgb,var(--bot) 80%,transparent);font-size:12px;color:var(--mut);border-radius:8px;padding:4px 10px;animation:entra .35s}
+.pain{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 1px 0 #0002;animation:entra .35s ease-out;font-size:14px}
+.pain b{display:block;font:800 15px Manrope,sans-serif;margin-bottom:6px}
+.campo{display:block;border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-top:6px;font-size:13px}
+.campo i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
+.botao{display:inline-block;margin-top:8px;background:var(--band);color:#fff;border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px}
+.flash{background:light-dark(#dcf1e3,#173826);border-radius:8px;padding:7px 10px;font-size:13px;animation:entra .35s}
+.vazio{margin:auto;text-align:center;color:var(--mut);font-size:14px;padding:20px}
+.rodape{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.msg,.bts,.sis,.pain,.flash{animation:none}.corpo{scroll-behavior:auto}}
+@media(max-width:760px){.palco{grid-template-columns:minmax(0,1fr)}.cel{position:static;order:-1}.tela{height:520px}}
+@media(max-width:600px){.lista{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tut{font-size:14px}.pf{padding:0 12px;font-size:14px}}
+@media(max-width:400px){.lista{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band topo">
+  <div class="in">
+    <h1>Tutoriais do condomínio</h1>
+    <p>Como usar o assistente de WhatsApp e o painel. Escolha o seu perfil e um tutorial: o celular mostra o passo a passo acontecendo e a lista ao lado explica cada passo.</p>
+    <div class="perfis" id="perfis" role="group" aria-label="Perfil"></div>
+    <div class="quem"><span id="quem"></span><button class="copiar" id="copiar" type="button">Copiar link deste perfil</button></div>
+    <div class="lista" id="lista" role="group" aria-label="Tutoriais"></div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="in palco">
+    <section aria-live="polite">
+      <p class="onde" id="onde"></p>
+      <h2 id="titulo"></h2>
+      <p class="resumo" id="resumo"></p>
+      <ol class="passos" id="passos"></ol>
+      <div class="dica" id="dica"></div>
+    </section>
+    <div>
+      <div class="cel" aria-label="Demonstração no celular">
+        <div class="tela">
+          <div class="barra"><span class="av" id="av">AC</span><span><b id="barraNome">Assistente do condomínio</b><small id="barraSub">online</small></span></div>
+          <div class="corpo" id="corpo"></div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button class="btn pri" id="play" type="button">Pausar</button>
+        <button class="btn" id="voltar" type="button">Recomeçar</button>
+        <button class="btn" id="prox" type="button">Próximo tutorial</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="band rodape"><div class="in">Os nomes, apartamentos e números das telas são exemplos. No seu prédio aparecem os dados reais.</div></footer>
+
+<script>
+{
+// Itens do celular: eu (quem usa), ele (assistente), bts (botões; * = o tocado), foto (c: caixa|lamp), audio, sis (aviso), flash, tela (painel)
+const ENTRAR = (h) => ({ t: 'tela', h: 'Entrar', c: [['E-mail', h], ['Senha', '••••••••']], b: 'Entrar' });
+const SENHA = { n: 'Trocar e recuperar a senha', onde: 'Painel · ícone de chave', tela: 'painel', resumo: 'Troque a senha provisória no primeiro acesso. Se esquecer, o link para criar outra chega no seu WhatsApp.',
+  dica: 'O link de "Esqueci minha senha" vale 30 minutos e funciona uma vez só.',
+  p: [
+    ['Toque no ícone de chave no topo', 'Ele abre a página "Minha senha".', [{ t: 'tela', h: 'Minha senha', c: [['Senha atual', '••••••••'], ['Nova senha', '••••••••••'], ['Repita a nova senha', '••••••••••']], b: 'Trocar senha' }]],
+    ['Salve a nova senha', 'Use pelo menos 8 caracteres. Você recebe um aviso no WhatsApp.', [{ t: 'flash', v: 'Senha alterada.' }, { t: 'ele', v: 'A senha do seu acesso ao painel foi alterada agora. Se não foi você, fale com a administração.' }]],
+    ['Esqueceu? Peça o link', 'Na tela de entrar, toque em "Esqueci minha senha" e digite o e-mail.', [{ t: 'tela', h: 'Esqueci minha senha', c: [['E-mail', 'voce@exemplo.com.br']], b: 'Enviar link no WhatsApp' }, { t: 'ele', v: 'Recebemos um pedido para criar uma nova senha do painel. Toque no botão abaixo. O link vale 30 minutos.' }, { t: 'bts', v: ['*🔑 Criar nova senha'] }]],
+  ] };
+const AVISO_IMG = { n: 'Aviso com imagem', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Mande a imagem para o assistente. Ele pergunta o que fazer com ela e só posta no grupo depois do seu "Pode enviar".',
+  dica: 'Já sabe o que quer? Escreva na legenda: "só manda a imagem" vai direto para a prévia, sem perguntas.',
+  p: [
+    ['Mande a imagem ao assistente', 'Pode ser um comunicado, um cartaz ou uma foto.', [{ t: 'foto', d: 'eu' }]],
+    ['Escolha o que fazer', 'Só a imagem, imagem com um texto escrito pelo assistente, ou encomenda.', [{ t: 'ele', v: 'Recebi a imagem. O que faço com ela?' }, { t: 'bts', v: ['*🖼️ Só a imagem', '📝 Imagem com texto', '📦 É encomenda'] }]],
+    ['Confira a prévia', 'Nada sai sem a sua confirmação.', [{ t: 'ele', v: 'Prévia: vai só a imagem, sem texto nenhum, no grupo dos moradores.\n\nPosso enviar?' }, { t: 'bts', v: ['*✅ Pode enviar', '✏️ Quero ajustar'] }]],
+    ['Enviado', 'A imagem aparece no grupo sozinha. Para mudar algo, toque em "Quero ajustar" e diga o que quer.', [{ t: 'ele', v: '✅ Aviso enviado: postado no grupo com a imagem.' }]],
+  ] };
+const AVISO_TXT = { n: 'Aviso escrito', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Escreva ou mande um áudio dizendo o aviso. O assistente redige, mostra a prévia e, se tiver data, coloca na agenda.',
+  dica: 'Pode falar do seu jeito, até por áudio. Ele entende "amanhã", "terça", "dia 25".',
+  p: [
+    ['Peça o aviso', 'Por texto ou áudio.', [{ t: 'eu', v: 'Avisa no grupo que amanhã às 9h tem manutenção no elevador social' }]],
+    ['Confira a prévia', 'O texto sai com o título e a assinatura do prédio.', [{ t: 'ele', v: 'Prévia do aviso para o grupo:\n📢 Manutenção do elevador social\n\nAmanhã, sexta-feira, às 9h, o elevador social passará por manutenção. Use o elevador de serviço.\n\nEdifício Exemplo · Administração\n\nPosso enviar?' }, { t: 'bts', v: ['*✅ Pode enviar', '✏️ Quero ajustar'] }]],
+    ['Enviado e na agenda', 'O evento fica na Agenda do painel e o assistente dos moradores passa a saber dele.', [{ t: 'ele', v: '✅ Aviso enviado: postado no grupo.\nTambém coloquei na agenda: sexta-feira, às 9h.' }]],
+  ] };
+const ENC_ZAP = { n: 'Encomenda pelo WhatsApp', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Mande a foto da encomenda com o apartamento. O morador recebe a foto com o botão "Já retirei".',
+  dica: 'Escreva o apartamento e, se tiver, o nome. Faltou o apartamento? O assistente pergunta.',
+  p: [
+    ['Mande a foto com a legenda', '"encomenda para 305 Julia".', [{ t: 'foto', d: 'eu', c: 'caixa', v: 'encomenda para 305 Julia' }]],
+    ['Registrado na hora', 'Sem confirmação: o assistente responde com o número da encomenda.', [{ t: 'ele', v: '📦 Encomenda nº 12 registrada para o apto 305 (Julia). 2 moradores avisados.' }]],
+    ['Dê baixa quando entregar', 'Escreva o número da encomenda.', [{ t: 'eu', v: 'a encomenda 12 foi entregue' }, { t: 'ele', v: '✅ Encomenda nº 12 marcada como entregue.' }]],
+  ] };
+const CHAMADOS = { n: 'Chamados', onde: 'WhatsApp e painel', tela: 'chat', resumo: 'Moradores abrem chamados pelo WhatsApp (até por áudio ou no grupo). Você acompanha e atualiza por mensagem.',
+  dica: 'Quando o chamado é resolvido, o morador recebe o aviso e o pedido de nota de 1 a 5.',
+  p: [
+    ['Pergunte o que está aberto', '', [{ t: 'eu', v: 'quais chamados estão abertos?' }, { t: 'ele', v: 'Chamados abertos:\n• nº 8 · Lâmpada do corredor 3º andar · aberto\n• nº 9 · Portão da garagem · em andamento' }]],
+    ['Atualize por mensagem', '', [{ t: 'eu', v: 'chamado 8 resolvido, troquei a lâmpada' }]],
+    ['O morador é avisado', 'O assistente confirma e manda a atualização para quem abriu.', [{ t: 'ele', v: '✅ Chamado nº 8 marcado como resolvido. O morador foi avisado.' }]],
+  ] };
+const RESERVAS = { n: 'Reservas e check-in', onde: 'Painel · Reservas', tela: 'painel', resumo: 'Cadastre a reserva feita com a administração. O morador recebe a confirmação na hora e o link do check-in 2 horas antes.',
+  dica: 'Até o início, o morador é lembrado a cada hora. Sem check-in uma hora depois do início, a administração é avisada.',
+  p: [
+    ['Busque o morador', 'Digite nome, sobrenome ou apartamento: "302", "Silva".', [{ t: 'tela', h: 'Nova reserva', c: [['Espaço', 'Espaço gourmet'], ['Morador', '302 → Bloco A, apto 302 · Julia Silva'], ['Data e horário', 'Sábado, 18:00 às 23:00']], b: 'Cadastrar e avisar o morador' }]],
+    ['Confirmação na hora', '', [{ t: 'ele', v: '📅 Olá, Julia! Sua reserva do Espaço gourmet está confirmada para sábado às 18:00, até as 23:00.' }]],
+    ['Check-in 2h antes', 'O morador confere o espaço e tira as fotos. No fim, faz o check-out. Se algo piorar, a administração recebe as fotos de antes e depois.', [{ t: 'ele', v: '🔑 Julia, sua reserva do Espaço gourmet começa às 18:00. Antes de usar, faça o check-in.' }, { t: 'bts', v: ['*📋 Fazer o check-in'] }]],
+  ] };
+const DUVIDAS = { n: 'Dúvidas dos moradores', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Quando o assistente não sabe responder, ele pergunta à administração. A resposta vai para o morador e o assistente aprende.',
+  dica: 'As dúvidas também ficam no painel, em Dúvidas, e podem ser respondidas por lá.',
+  p: [
+    ['Você recebe a pergunta', '', [{ t: 'ele', v: '❓ Pergunta de morador sem resposta:\n• nº 4: A piscina abre no feriado?\n\nPara responder, escreva: resposta 4: e o texto.' }]],
+    ['Responda pelo número', '', [{ t: 'eu', v: 'resposta 4: sim, das 9h às 18h' }]],
+    ['O morador recebe', 'Da próxima vez, o assistente já sabe responder sozinho.', [{ t: 'ele', v: '✅ Respondido. O morador recebeu e eu aprendi para as próximas vezes.' }]],
+  ] };
+
+const PERFIS = [
+ { id: 'sindico', nome: 'Síndico', quem: 'Entra com e-mail e senha. Cadastra a equipe, conecta o WhatsApp e usa todo o painel.', T: [
+  { n: 'Primeiro acesso', onde: 'Painel', tela: 'painel', resumo: 'Você recebe o endereço do painel, um e-mail e uma senha provisória. Entre e troque a senha logo no primeiro acesso.',
+    dica: 'No celular, use "Adicionar à tela inicial" no menu do navegador para o painel virar um app.',
+    p: [
+      ['Abra o endereço do painel', 'No celular ou no computador.', [ENTRAR('sindico@exemplo.com.br')]],
+      ['Veja o menu', '"Geral" tem Visão geral, Condomínios e WhatsApp. Abaixo ficam as áreas do condomínio escolhido no topo.', [{ t: 'tela', h: 'Menu', c: [['Geral', 'Visão geral · Condomínios · WhatsApp'], ['Operação', 'Chamados · Encomendas · Avisos · Reservas · Agenda'], ['Configuração', 'Equipe e acessos · Ajustes do prédio']], b: 'Início' }]],
+      ['Troque a senha', 'Toque no ícone de chave no topo. Veja o tutorial "Trocar e recuperar a senha".', [{ t: 'flash', v: 'Senha alterada.' }]],
+    ] },
+  { n: 'Cadastrar a equipe', onde: 'Painel · Equipe e acessos', tela: 'painel', resumo: 'Você mesmo cadastra a administração, a portaria e a manutenção. Quem tem o WhatsApp cadastrado já pode dar comandos ao assistente.',
+    dica: 'Sempre cadastre o WhatsApp com DDD. Sem ele, a pessoa não recebe alertas nem consegue falar com o assistente.',
+    p: [
+      ['Abra Equipe e acessos', 'Fica em Configuração, no menu do condomínio.', [{ t: 'tela', h: 'Equipe e acessos', c: [['Nome', 'Lucas Andrade'], ['Perfil', 'Administração'], ['WhatsApp', '(11) 90000-0000'], ['E-mail', 'adm@exemplo.com.br'], ['Senha', '••••••••']], b: 'Salvar' }]],
+      ['Administração, portaria e conselho', 'Entram com e-mail e senha. Passe a senha para a pessoa e peça para ela trocar no primeiro acesso.', [{ t: 'flash', v: 'Acesso salvo.' }]],
+      ['Manutenção entra sem senha', 'Cadastre só o nome e o WhatsApp, com o perfil Manutenção.', [{ t: 'tela', h: 'Nova pessoa', c: [['Nome', 'Pedro Lima'], ['Perfil', 'Manutenção'], ['WhatsApp', '(11) 90000-0001']], b: 'Salvar' }]],
+      ['Toque em "Enviar link de acesso"', 'O link chega no WhatsApp da pessoa. Ela entra direto em "Meus chamados".', [{ t: 'flash', v: 'Link enviado para o WhatsApp de Pedro.' }]],
+    ] },
+  { n: 'Conectar o WhatsApp', onde: 'Painel · WhatsApp', tela: 'painel', resumo: 'Um único número atende todos os prédios. Só o síndico conecta e desconecta.',
+    dica: 'Não toque em "Desconectar" sem necessidade: enquanto estiver desconectado, o assistente não responde ninguém.',
+    p: [
+      ['Abra WhatsApp no menu', 'Na parte "Geral" do menu.', [{ t: 'tela', h: 'WhatsApp', c: [['Status', 'Desconectado']], b: 'Conectar por QR Code' }]],
+      ['Leia o QR Code com o celular do assistente', 'No celular do número do assistente: WhatsApp › Aparelhos conectados › Conectar aparelho.', [{ t: 'sis', v: 'Aponte a câmera para o QR Code' }]],
+      ['Pronto: aparece "Conectado"', 'A partir daí o assistente já responde moradores e equipe.', [{ t: 'tela', h: 'WhatsApp', c: [['Status', 'Conectado ✓'], ['Número', '(11) 90000-0002']], b: 'Desconectar' }]],
+    ] },
+  { n: 'Grupo e regras do prédio', onde: 'Painel · Grupos e Ajustes do prédio', tela: 'painel', resumo: 'Escolha o grupo dos moradores e confira as regras que o assistente usa para responder.',
+    dica: 'O assistente responde com base nas regras e nos documentos do prédio. Quanto mais completo, menos dúvidas chegam para você.',
+    p: [
+      ['Escolha o grupo dos moradores', 'Em Grupos. O número do assistente precisa estar no grupo.', [{ t: 'tela', h: 'Grupos', c: [['Grupo dos moradores', 'Moradores Edifício Exemplo ✓']], b: 'Salvar' }]],
+      ['Confira as regras', 'Em Ajustes do prédio: apartamentos, horários de mudança, obras e silêncio, lixo e lazer.', [{ t: 'tela', h: 'Ajustes do prédio', c: [['Apartamentos', '101-110, 201-210, 301-310'], ['Mudanças', 'Sábado, 8h às 12h'], ['Obras', 'Seg a sex, 8h às 17h']], b: 'Salvar' }]],
+      ['Suba a convenção e o regimento', 'Em Documentos, use "Escolher arquivo .md".', [{ t: 'flash', v: 'Documento pronto: o assistente já usa nas respostas.' }]],
+    ] },
+  AVISO_IMG, AVISO_TXT, ENC_ZAP, CHAMADOS, RESERVAS, DUVIDAS,
+  { n: 'Mais de um prédio', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Se você cuida de mais de um prédio, o assistente pergunta de qual é o pedido. Toda resposta mostra o prédio.',
+    dica: 'Para pular a pergunta, cite o prédio: "aviso no Exemplo sobre a limpeza". No painel, troque de prédio pelo seletor no topo.',
+    p: [
+      ['Faça o pedido', '', [{ t: 'eu', v: 'avisa que a água volta às 15h' }]],
+      ['Escolha o prédio', 'Ele guarda o pedido: não precisa repetir.', [{ t: 'ele', v: 'Para qual condomínio é isso?' }, { t: 'bts', v: ['*🏢 Edifício Exemplo', '🏢 Residencial Modelo'] }]],
+      ['Segue no prédio escolhido', 'Cada resposta começa com o nome do prédio.', [{ t: 'ele', v: '🏢 Edifício Exemplo\nPrévia do aviso para o grupo:\n📢 Retorno da água\n\nA água volta hoje às 15h.\n\nPosso enviar?' }]],
+    ] },
+  { n: 'Postar direto no grupo', onde: 'Grupo dos moradores', tela: 'chat', resumo: 'Você também pode postar no grupo do seu próprio WhatsApp, como sempre fez. O assistente nunca questiona a equipe.',
+    dica: 'O assistente nunca escreve dentro do grupo. Quando um morador relata um problema lá, ele chama o morador no privado.',
+    p: [
+      ['Poste normalmente no grupo', '', [{ t: 'sis', v: 'Grupo dos moradores' }, { t: 'eu', v: 'Bom dia! Amanhã teremos limpeza da caixa d\'água.' }]],
+      ['O assistente fica quieto', 'Nada de mensagem no seu privado.', [{ t: 'sis', v: 'Sem resposta do assistente' }]],
+      ['Morador relata problema', 'O assistente chama só o morador, no privado, oferecendo abrir um chamado.', [{ t: 'sis', v: 'No WhatsApp do morador' }, { t: 'ele', v: 'Oi, Ana! Vi sua mensagem no grupo sobre o portão da garagem. Quer que eu abra um chamado?' }, { t: 'bts', v: ['🔧 Abrir chamado', 'Não precisa'] }]],
+    ] },
+  SENHA ] },
+
+ { id: 'administracao', nome: 'Administração', quem: 'Entra com e-mail e senha. Usa todo o painel do condomínio, menos conectar o WhatsApp e criar condomínios.', T: [
+  { n: 'Primeiro acesso', onde: 'Painel', tela: 'painel', resumo: 'O síndico cadastra você e passa uma senha provisória. Entre e troque a senha.',
+    dica: 'No celular, use "Adicionar à tela inicial" para o painel virar um app.',
+    p: [
+      ['Abra o endereço do painel', 'Use o e-mail e a senha que o síndico passou.', [ENTRAR('adm@exemplo.com.br')]],
+      ['Conheça o Início', 'Mostra o que precisa de atenção hoje: chamados, reclamações, dúvidas e encomendas.', [{ t: 'tela', h: 'Início', c: [['Chamados abertos', '3'], ['Reclamações novas', '1'], ['Dúvidas sem resposta', '2']], b: 'Ver chamados' }]],
+      ['Troque a senha', 'Toque no ícone de chave no topo.', [{ t: 'flash', v: 'Senha alterada.' }]],
+    ] },
+  { n: 'Moradores', onde: 'Painel · Moradores', tela: 'painel', resumo: 'Cadastre e confira os moradores. Quem está no grupo também pode se cadastrar sozinho pelo WhatsApp.',
+    dica: 'Cadastros feitos pelo grupo aparecem em "Cadastros pelo grupo" para você conferir.',
+    p: [
+      ['Cadastre o morador', 'Nome, WhatsApp com DDD e apartamento.', [{ t: 'tela', h: 'Novo morador', c: [['Nome', 'Julia Silva'], ['WhatsApp', '(11) 90000-0003'], ['Apartamento', 'Bloco A, 302']], b: 'Salvar' }]],
+      ['Ele recebe as boas-vindas', 'Com o botão para entrar no grupo dos moradores.', [{ t: 'ele', v: 'Olá, Julia! Você foi cadastrada no assistente do Edifício Exemplo (Bloco A, apto 302). Por aqui você abre chamados, tira dúvidas e recebe avisos.' }]],
+      ['Confira os cadastros pelo grupo', 'Confirme ou corrija os dados de quem se cadastrou sozinho.', [{ t: 'tela', h: 'Cadastros pelo grupo', c: [['Ana Costa', 'Apto 105 · proprietária']], b: 'Conferido' }]],
+    ] },
+  { n: 'Avisos pelo painel', onde: 'Painel · Avisos', tela: 'painel', resumo: 'Escreva o aviso, anexe uma imagem se quiser, e envie para o grupo ou no privado de cada morador.',
+    dica: 'Também dá para pedir o aviso ao assistente pelo WhatsApp: veja "Aviso com imagem" e "Aviso escrito".',
+    p: [
+      ['Escreva o aviso', 'Título curto e texto claro.', [{ t: 'tela', h: 'Novo aviso', c: [['Título', 'Limpeza da caixa d\'água'], ['Texto', 'Amanhã, das 8h às 12h, a água será interrompida.'], ['Enviar para', 'Grupo dos moradores'], ['Imagem', 'comunicado.jpg']], b: 'Enviar' }]],
+      ['Chega no grupo', 'Com a assinatura do prédio.', [{ t: 'sis', v: 'Grupo dos moradores' }, { t: 'ele', v: '📢 Limpeza da caixa d\'água\n\nAmanhã, das 8h às 12h, a água será interrompida.\n\nEdifício Exemplo · Administração' }]],
+    ] },
+  AVISO_IMG, AVISO_TXT, DUVIDAS,
+  { n: 'Reclamações', onde: 'Painel · Reclamações', tela: 'painel', resumo: 'Moradores reclamam pelo WhatsApp sem se expor. Você vê o que aconteceu, nunca quem reclamou.',
+    dica: 'Obra ou mudança dentro do horário permitido não vira reclamação: o assistente explica a regra ao morador.',
+    p: [
+      ['Veja as reclamações novas', '', [{ t: 'tela', h: 'Reclamações', c: [['nº 5 · Barulho', 'Apto 402 · ontem, 23h40'], ['Quem reclamou', 'Não é mostrado']], b: 'Em tratamento' }]],
+      ['Trate e encerre', 'Ao encerrar, quem reclamou recebe um aviso e pode dizer se o problema voltou.', [{ t: 'flash', v: 'Reclamação nº 5 resolvida.' }]],
+    ] },
+  RESERVAS,
+  { n: 'Espaços e checklists', onde: 'Painel · Espaços e checklists', tela: 'painel', resumo: 'Cadastre os espaços que podem ser reservados e o que o morador deve conferir no check-in e no check-out.',
+    dica: 'Itens com "foto obrigatória" fazem o morador tirar foto: é a prova de como o espaço foi entregue.',
+    p: [
+      ['Cadastre o espaço', '', [{ t: 'tela', h: 'Espaço', c: [['Nome', 'Espaço gourmet'], ['Item 1', 'Churrasqueira limpa · foto'], ['Item 2', 'Geladeira vazia'], ['Item 3', 'Louças completas · foto']], b: 'Salvar' }]],
+    ] },
+  { n: 'Documentos do prédio', onde: 'Painel · Documentos', tela: 'painel', resumo: 'A convenção, o regimento e outras regras viram conhecimento do assistente.',
+    dica: 'O arquivo precisa ser .md (Markdown). Peça ajuda para converter se o documento estiver em PDF ou Word.',
+    p: [
+      ['Escolha o arquivo .md', '', [{ t: 'tela', h: 'Documentos', c: [['Arquivo', 'regimento-interno.md']], b: 'Escolher arquivo .md' }]],
+      ['Aguarde a análise', 'A barra mostra o envio e a leitura. No fim, o documento aparece na lista.', [{ t: 'flash', v: 'Pronto: regimento-interno disponível para o assistente.' }]],
+    ] },
+  CHAMADOS, SENHA ] },
+
+ { id: 'portaria', nome: 'Portaria', quem: 'Entra com e-mail e senha. Registra encomendas e vê reclamações. Também pode usar o assistente pelo WhatsApp.', T: [
+  { n: 'Instalar o app', onde: 'Celular da portaria', tela: 'painel', resumo: 'O painel da portaria funciona como um app no celular.',
+    dica: 'Deixe o celular da portaria sempre com o app aberto em Encomendas.',
+    p: [
+      ['Entre com o e-mail e a senha', 'Abre direto em Encomendas.', [ENTRAR('portaria@exemplo.com.br')]],
+      ['Adicione à tela inicial', 'No menu do navegador, escolha "Adicionar à tela inicial".', [{ t: 'sis', v: 'O ícone do app aparece na tela do celular' }]],
+    ] },
+  { n: 'Registrar encomenda', onde: 'App da portaria · Encomendas', tela: 'painel', resumo: 'Tire a foto, escolha o apartamento e salve. Os moradores do apartamento recebem a foto na hora.',
+    dica: 'Apartamento que não existe é recusado: confira o número na etiqueta.',
+    p: [
+      ['Tire a foto e escolha o apartamento', '', [{ t: 'tela', h: 'Nova encomenda', c: [['Foto', '📷 caixa.jpg'], ['Apartamento', '305'], ['Observação', 'Mercado Livre']], b: 'Registrar e avisar' }]],
+      ['O morador é avisado', '', [{ t: 'sis', v: 'No WhatsApp do morador' }, { t: 'foto', d: 'ele', c: 'caixa', v: '📦 Chegou uma encomenda para o apto 305 (Mercado Livre). Retire na portaria.' }, { t: 'bts', v: ['✅ Já retirei'] }]],
+      ['Marque como entregue', 'Quando o morador retirar. Ele também pode tocar em "Já retirei".', [{ t: 'flash', v: 'Encomenda nº 12 entregue.' }]],
+    ] },
+  ENC_ZAP,
+  { n: 'Encomendas esperando', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Pergunte ao assistente o que ainda não foi retirado.',
+    dica: 'Moradores que não retiram são lembrados automaticamente.',
+    p: [
+      ['Pergunte', '', [{ t: 'eu', v: 'quais encomendas estão esperando?' }]],
+      ['Veja a lista', '', [{ t: 'ele', v: '• nº 12 · apto 305 · chegou hoje 10:20\n• nº 13 · apto 1102 · chegou ontem 18:05' }]],
+    ] },
+  AVISO_TXT,
+  { n: 'Reclamações', onde: 'App da portaria · Reclamações', tela: 'painel', resumo: 'Veja as reclamações dos moradores para agir na hora, sem saber quem reclamou.',
+    dica: 'Chamados de manutenção e o resto do painel ficam com o síndico e a administração.',
+    p: [
+      ['Abra Reclamações', '', [{ t: 'tela', h: 'Reclamações', c: [['nº 5 · Barulho', 'Apto 402 · agora'], ['Quem reclamou', 'Não é mostrado']], b: 'Em tratamento' }]],
+    ] },
+  SENHA ] },
+
+ { id: 'manutencao', nome: 'Manutenção', quem: 'Entra pelo link que chega no WhatsApp, sem senha. Recebe os chamados e avisa quando terminou.', T: [
+  { n: 'Entrar pelo link', onde: 'WhatsApp e app da manutenção', tela: 'chat', resumo: 'O síndico manda o link de acesso. Você toca e já entra em "Meus chamados".',
+    dica: 'Não encaminhe o link para ninguém: ele é o seu acesso. Se perder, peça outro ao síndico.',
+    p: [
+      ['Receba o link', '', [{ t: 'ele', v: 'Olá, Pedro! Este é o seu acesso ao app da manutenção do Edifício Exemplo. Toque no botão abaixo para entrar.' }, { t: 'bts', v: ['*🔑 Entrar no app'] }]],
+      ['Adicione à tela inicial', 'No menu do navegador, escolha "Adicionar à tela inicial".', [{ t: 'sis', v: 'O ícone do app aparece na tela do celular' }]],
+    ] },
+  { n: 'Atender um chamado', onde: 'App da manutenção · Meus chamados', tela: 'painel', resumo: 'O chamado chega no WhatsApp e aparece no app. Toque em Começar e, no fim, em Terminei com a foto do serviço.',
+    dica: 'A foto do serviço pronto vai junto para o morador: é a prova de que foi resolvido.',
+    p: [
+      ['O chamado chega', '', [{ t: 'sis', v: 'No seu WhatsApp' }, { t: 'ele', v: '🏢 Edifício Exemplo\n🔧 Chamado nº 8\nLâmpada do corredor queimada\nLocal: 3º andar\nAberto por: Julia (apto 302)' }]],
+      ['Toque em Começar', 'O morador recebe o aviso de que o serviço começou.', [{ t: 'tela', h: 'Chamado nº 8', c: [['Problema', 'Lâmpada do corredor queimada'], ['Local', '3º andar'], ['Status', 'Aberto']], b: '▶ Começar' }]],
+      ['Toque em Terminei e tire a foto', '', [{ t: 'tela', h: 'Terminei', c: [['Foto do serviço', '📷 lampada-nova.jpg'], ['Observação', 'Troquei a lâmpada']], b: '✓ Confirmar: está pronto' }]],
+      ['O morador é avisado', 'Ele recebe a foto e o pedido de nota.', [{ t: 'flash', v: 'Chamado nº 8 resolvido. O morador foi avisado.' }]],
+    ] },
+  { n: 'Avisar um problema', onde: 'App da manutenção', tela: 'painel', resumo: 'Viu algo quebrado? Abra o chamado você mesmo, com foto.',
+    dica: 'Também dá para avisar pelo WhatsApp: "abre um chamado: vazamento na garagem".',
+    p: [
+      ['Toque em Avisar problema', '', [{ t: 'tela', h: 'Avisar problema', c: [['Foto', '📷 vazamento.jpg'], ['Local', 'Garagem'], ['O que aconteceu', 'Vazamento no cano perto da vaga 12']], b: '✓ Enviar' }]],
+    ] },
+  { n: 'Pelo WhatsApp', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Atualize chamados e registre manutenções feitas por mensagem.',
+    dica: 'Avisos para o grupo são com o síndico ou a administração.',
+    p: [
+      ['Atualize um chamado', '', [{ t: 'eu', v: 'chamado 8 resolvido, troquei a lâmpada' }, { t: 'ele', v: '✅ Chamado nº 8 resolvido. O morador foi avisado.' }]],
+      ['Registre uma manutenção', 'Se for um item programado, a próxima já fica agendada.', [{ t: 'eu', v: 'limpei a caixa d\'água hoje com a Hidro Limp' }, { t: 'ele', v: '✅ Registrado: limpeza da caixa d\'água, hoje. Próxima agendada para daqui a 6 meses.' }]],
+    ] },
+  ENC_ZAP ] },
+
+ { id: 'morador', nome: 'Morador', quem: 'Tudo pelo WhatsApp do assistente, no privado. Não precisa instalar nada.', T: [
+  { n: 'Fazer o cadastro', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Se você está no grupo dos moradores, mande "Quero me cadastrar" no privado do assistente.',
+    dica: 'Seus dados ficam só com a administração. A administração confere o cadastro em poucos dias.',
+    p: [
+      ['Mande a mensagem', '', [{ t: 'eu', v: 'Quero me cadastrar' }]],
+      ['Autorize', '', [{ t: 'ele', v: 'Olá! Sou o assistente do Edifício Exemplo. 👋 Para o cadastro, vou pedir: nome, apartamento, vínculo e vaga. Podemos seguir?' }, { t: 'bts', v: ['*Sim, pode seguir', 'Agora não'] }]],
+      ['Responda uma pergunta por vez', '', [{ t: 'ele', v: 'Qual é o número do seu apartamento?' }, { t: 'eu', v: '302, bloco A' }, { t: 'ele', v: '✅ Cadastro feito! Por aqui você abre chamados, tira dúvidas e recebe avisos.' }]],
+    ] },
+  { n: 'Tirar dúvidas', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Pergunte sobre regras, horários e o dia a dia do prédio. Pode ser por texto ou áudio.',
+    dica: 'Se o assistente não souber, ele pergunta à administração e responde você depois.',
+    p: [
+      ['Pergunte', '', [{ t: 'eu', v: 'qual o horário de mudança?' }, { t: 'ele', v: 'Mudanças podem ser feitas aos sábados, das 8h às 12h. Avise a portaria com antecedência.' }]],
+      ['Ou mande um áudio', '', [{ t: 'audio', d: 'eu' }, { t: 'ele', v: 'Pode descer o lixo a qualquer hora: o local é no térreo, na área do estacionamento.' }]],
+    ] },
+  { n: 'Abrir um chamado', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Conte o problema e mande uma foto ou um vídeo. O assistente abre o chamado e avisa você a cada mudança.',
+    dica: 'Relatou o problema no grupo? O assistente chama você no privado e oferece abrir o chamado.',
+    p: [
+      ['Mande a foto e conte o problema', '', [{ t: 'foto', d: 'eu', c: 'lamp', v: 'a lâmpada do corredor do 3º andar queimou' }]],
+      ['Chamado aberto', '', [{ t: 'ele', v: 'Chamado nº 8 aberto, com a foto. A equipe já foi avisada e eu te conto cada mudança.' }]],
+      ['Avalie no fim', 'Quando for resolvido, dê uma nota de 1 a 5.', [{ t: 'ele', v: '✅ Seu chamado nº 8 foi resolvido. De 1 a 5, que nota você dá?' }, { t: 'eu', v: '5' }]],
+    ] },
+  { n: 'Fazer uma reclamação', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Barulho, vaga, animal, lixo: reclame sem se expor. Ninguém fica sabendo que foi você.',
+    dica: 'Obra ou mudança dentro do horário permitido não é motivo de reclamação: o assistente explica a regra.',
+    p: [
+      ['Conte o que está acontecendo', '', [{ t: 'eu', v: 'tem muito barulho no apartamento de cima agora' }]],
+      ['Registrado', '', [{ t: 'ele', v: 'Registrei a reclamação nº 5. A portaria e o síndico foram avisados. Seu nome não é mostrado a ninguém.' }]],
+    ] },
+  { n: 'Encomendas', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'Quando chega uma encomenda, você recebe a foto. Depois de retirar, toque em "Já retirei".',
+    dica: 'Pergunte "tem encomenda pra mim?" para ver o que está esperando.',
+    p: [
+      ['Chegou', '', [{ t: 'foto', d: 'ele', c: 'caixa', v: '📦 Chegou uma encomenda para o apto 302. Retire na portaria.' }, { t: 'bts', v: ['*✅ Já retirei'] }]],
+      ['Confirmado', 'Você para de ser lembrado.', [{ t: 'ele', v: 'Obrigado! Encomenda nº 12 marcada como retirada.' }]],
+    ] },
+  { n: 'Reserva e check-in', onde: 'WhatsApp do assistente', tela: 'chat', resumo: 'A reserva é feita com a administração. Duas horas antes, você recebe o link do check-in.',
+    dica: 'O check-in protege você: fica registrado como o espaço estava quando você chegou.',
+    p: [
+      ['Reserva confirmada', '', [{ t: 'ele', v: '📅 Olá, Julia! Sua reserva do Espaço gourmet está confirmada para sábado às 18:00, até as 23:00.' }]],
+      ['Faça o check-in', 'Confira os itens e tire as fotos pedidas.', [{ t: 'ele', v: '🔑 Julia, sua reserva do Espaço gourmet começa às 18:00. Antes de usar, faça o check-in.' }, { t: 'bts', v: ['*📋 Fazer o check-in'] }]],
+      ['No fim, o check-out', '', [{ t: 'ele', v: '✅ Julia, sua reserva terminou. Faça o check-out: confira os mesmos itens.' }, { t: 'bts', v: ['📋 Fazer o check-out'] }]],
+    ] } ] },
+
+ { id: 'conselho', nome: 'Conselho', quem: 'Entra com e-mail e senha. Só acompanha: relatório e radar do grupo.', T: [
+  { n: 'Acompanhar o prédio', onde: 'Painel · Relatório', tela: 'painel', resumo: 'O relatório mostra como o condomínio está: chamados, prazos, avaliações e manutenções.',
+    dica: 'O acesso do conselho é só de leitura: nada pode ser alterado por ele.',
+    p: [
+      ['Entre com o e-mail e a senha', 'Abre direto no Relatório.', [ENTRAR('conselho@exemplo.com.br')]],
+      ['Leia o relatório', '', [{ t: 'tela', h: 'Relatório do mês', c: [['Chamados resolvidos', '18 de 21'], ['Tempo médio', '1,8 dia'], ['Nota dos moradores', '4,6']], b: 'Ver detalhes' }]],
+      ['Veja o radar do grupo', 'Os assuntos mais falados no grupo dos moradores.', [{ t: 'tela', h: 'Radar do grupo', c: [['Em alta', 'Elevador · Garagem · Barulho']], b: 'Ver mensagens' }]],
+    ] },
+  SENHA ] },
+];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let perfil = PERFIS[0], atual = 0, passo = -1, tocando = !calmo, timer = null;
+const vistos = new Set();
+try { JSON.parse(localStorage.getItem('tut-vistos') || '[]').forEach((i) => vistos.add(i)); } catch (e) { /* sem memória */ }
+const chave = (i) => `${perfil.id}:${perfil.T[i].n}`;
+
+const hora = (i) => `09:${String(10 + i * 2).padStart(2, '0')}`;
+function item(x, i) {
+  if (x.t === 'eu' || x.t === 'ele') return `<div class="msg ${x.t}">${esc(x.v)}<span class="h">${hora(i)}${x.t === 'eu' ? ' ✓✓' : ''}</span></div>`;
+  if (x.t === 'foto') return `<div class="msg ${x.d}"><div class="foto ${x.c || ''}"></div>${x.v ? esc(x.v) : ''}<span class="h">${hora(i)}</span></div>`;
+  if (x.t === 'audio') return `<div class="msg ${x.d}"><span class="audio">▶<i></i>0:06</span><span class="h">${hora(i)}</span></div>`;
+  if (x.t === 'bts') return `<div class="bts">${x.v.map((b) => `<span class="${b[0] === '*' ? 'toque' : ''}">${esc(b.replace(/^\*/, ''))}</span>`).join('')}</div>`;
+  if (x.t === 'sis') return `<div class="sis">${esc(x.v)}</div>`;
+  if (x.t === 'flash') return `<div class="flash">${esc(x.v)}</div>`;
+  return `<div class="pain"><b>${esc(x.h)}</b>${x.c.map(([l, v]) => `<span class="campo"><i>${esc(l)}</i>${esc(v)}</span>`).join('')}<span class="botao">${esc(x.b)}</span></div>`;
+}
+
+function desenharTopo() {
+  $('perfis').innerHTML = PERFIS.map((p) => `<button class="pf" type="button" data-perfil="${p.id}" aria-pressed="${p === perfil}">${esc(p.nome)}</button>`).join('');
+  $('quem').textContent = perfil.quem;
+  $('lista').innerHTML = perfil.T.map((t, i) => `<button class="tut" type="button" data-i="${i}" aria-pressed="${i === atual}"><span class="n">${i + 1}</span>${esc(t.n)}${vistos.has(chave(i)) ? '<span class="ok" aria-label="visto">✓</span>' : ''}</button>`).join('');
+}
+
+function mostrar() {
+  const t = perfil.T[atual];
+  $('onde').innerHTML = `${esc(perfil.nome)} · Onde: <b>${esc(t.onde)}</b>`;
+  $('titulo').textContent = t.n;
+  $('resumo').textContent = t.resumo;
+  $('dica').textContent = t.dica;
+  $('play').textContent = tocando ? 'Pausar' : (passo >= t.p.length - 1 ? 'Ver de novo' : 'Reproduzir');
+  $('passos').innerHTML = t.p.map((p, i) => `<li class="passo ${i < passo ? 'feito' : ''} ${i === passo ? 'agora' : ''}" data-p="${i}"><span class="k">${i < passo ? '✓' : i + 1}</span><div><b>${esc(p[0])}</b>${p[1] ? `<p>${esc(p[1])}</p>` : ''}</div></li>`).join('');
+  const chat = t.tela === 'chat';
+  $('av').textContent = chat ? 'AC' : 'P';
+  $('barraNome').textContent = chat ? 'Assistente do condomínio' : 'Painel do condomínio';
+  $('barraSub').textContent = chat ? 'online' : t.onde;
+  const itens = [];
+  t.p.slice(0, passo + 1).forEach((p) => p[2].forEach((x) => itens.push(x)));
+  const corpo = $('corpo');
+  corpo.innerHTML = itens.length ? itens.map(item).join('') : '<div class="vazio">Toque em Reproduzir para ver o passo a passo.</div>';
+  corpo.scrollTop = corpo.scrollHeight;
+}
+
+function salvar() { try { localStorage.setItem('tut-vistos', JSON.stringify([...vistos])); } catch (e) { /* sem memória */ } }
+function agendar() { clearTimeout(timer); if (tocando) timer = setTimeout(avancar, passo < 0 ? 700 : 3200); }
+function avancar() {
+  const t = perfil.T[atual];
+  if (passo >= t.p.length - 1) return;
+  passo++;
+  if (passo === t.p.length - 1) { vistos.add(chave(atual)); salvar(); tocando = false; desenharTopo(); }
+  mostrar(); agendar();
+}
+function abrir(i, tocar) {
+  atual = i; passo = calmo ? perfil.T[i].p.length - 1 : -1; tocando = tocar && !calmo;
+  if (calmo) { vistos.add(chave(i)); salvar(); }
+  desenharTopo(); mostrar(); agendar();
+}
+function trocarPerfil(id, tocar) {
+  perfil = PERFIS.find((p) => p.id === id) || PERFIS[0];
+  if (location.hash !== `#${perfil.id}`) history.replaceState(null, '', `#${perfil.id}`);
+  abrir(0, tocar);
+}
+
+$('perfis').addEventListener('click', (e) => { const b = e.target.closest('[data-perfil]'); if (b) trocarPerfil(b.dataset.perfil, true); });
+$('lista').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) abrir(Number(b.dataset.i), true); });
+$('passos').addEventListener('click', (e) => { const li = e.target.closest('[data-p]'); if (!li) return; passo = Number(li.dataset.p); tocando = false; clearTimeout(timer); mostrar(); });
+$('play').addEventListener('click', () => {
+  if (tocando) { tocando = false; clearTimeout(timer); mostrar(); return; }
+  if (passo >= perfil.T[atual].p.length - 1) passo = -1;
+  tocando = true; mostrar(); agendar();
+});
+$('voltar').addEventListener('click', () => abrir(atual, true));
+$('prox').addEventListener('click', () => { abrir((atual + 1) % perfil.T.length, true); $('titulo').scrollIntoView({ block: 'nearest' }); });
+$('copiar').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  const link = `${location.origin}${location.pathname}#${perfil.id}`;
+  try { await navigator.clipboard.writeText(link); b.textContent = 'Link copiado'; } catch (err) { b.textContent = link; }
+  setTimeout(() => { b.textContent = 'Copiar link deste perfil'; }, 3000);
+});
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== perfil.id) trocarPerfil(id, true); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { tocando = false; avancar(); }
+  if (e.key === 'ArrowLeft' && passo > 0) { passo--; tocando = false; clearTimeout(timer); mostrar(); }
+});
+
+trocarPerfil(location.hash.slice(1), true);
+}
+</script>
+</body>
+</html>
