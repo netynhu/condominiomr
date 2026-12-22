@@ -156,7 +156,15 @@ app.use(async (req, res, next) => {
   if (!u) return next();
   try {
     if (!req.session.condominios || Date.now() - (req.session.condominiosEm || 0) > 5 * 60000) {
-      req.session.condominios = await require('./servicos').condominiosDoUsuario(u);
+      // Confere o acesso de novo: desativado ou excluído sai na hora; perfil alterado passa a valer
+      const r = await dbGlobal.from('usuarios').select('id, nome, perfil, ativo, dono, condominio_atual').eq('id', u.id).limit(1);
+      if (r.error) throw r.error;
+      const atualizado = r.data[0];
+      if (!atualizado || !atualizado.ativo) { req.session = null; return res.redirect('/login'); }
+      const condominioDaSessao = req.session.condominioId;
+      require('./rotas/comum').iniciarSessao(req, atualizado);
+      req.session.condominioId = condominioDaSessao || atualizado.condominio_atual || null;
+      req.session.condominios = await require('./servicos').condominiosDoUsuario(req.session.usuario);
       req.session.condominiosEm = Date.now();
     }
   } catch (e) { console.error('[condomínios]', e.message); }

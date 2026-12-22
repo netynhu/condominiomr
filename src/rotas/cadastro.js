@@ -152,13 +152,22 @@ router.post('/moradores/:id/excluir', admin, a(async (req, res) => {
   res.redirect('/moradores');
 }));
 
+// A memória não tem condomínio próprio: só mexe na de moradores do condomínio da vez
+async function moradorDaqui(id) {
+  const r = ok(await db.from('moradores').select('id').eq('id', id).limit(1));
+  return r.length > 0;
+}
+
 router.post('/moradores/:id/memoria', admin, a(async (req, res) => {
+  if (!(await moradorDaqui(req.params.id))) return res.redirect('/moradores');
   if (req.body.fato) ok(await db.from('memoria').insert({ morador_id: req.params.id, fato: req.body.fato.slice(0, 300), origem: 'administracao' }));
   res.redirect(`/moradores/${req.params.id}#memoria`);
 }));
 
 router.post('/memoria/:id/excluir', admin, a(async (req, res) => {
-  const f = ok(await db.from('memoria').delete().eq('id', req.params.id).select('morador_id').single());
+  const [f] = ok(await db.from('memoria').select('morador_id').eq('id', req.params.id).limit(1));
+  if (!f || !(await moradorDaqui(f.morador_id))) return res.redirect('/moradores');
+  ok(await db.from('memoria').delete().eq('id', req.params.id));
   res.redirect(`/moradores/${f.morador_id}#memoria`);
 }));
 
@@ -215,6 +224,25 @@ async function salvarTurno(usuarioId, perfil, body) {
   if (r.error) console.error('[turno]', r.error.message); // migração 014 ainda não rodou
 }
 
+const PERFIS = ['sindico', 'admin', 'zelador', 'portaria', 'conselho'];
+
+// Proteção da equipe: só o síndico (ou o super admin) cria ou altera um síndico, e só ele troca
+// e-mail ou senha de quem também atende outro condomínio. Devolve o motivo do bloqueio, ou null.
+async function bloqueioNaEquipe(req, alvoId, perfilNovo, mudaLogin) {
+  const gestor = require('./comum').ehGestor(req.session.usuario);
+  if (perfilNovo && !PERFIS.includes(perfilNovo)) return 'Perfil inválido.';
+  if (gestor) return null;
+  if (perfilNovo === 'sindico') return 'Só o síndico pode cadastrar ou alterar o acesso de um síndico.';
+  if (!alvoId) return null;
+  const [alvo] = ok(await dbGlobal.from('usuarios').select('perfil').eq('id', alvoId).limit(1));
+  if (alvo?.perfil === 'sindico') return 'Só o síndico pode alterar ou excluir o acesso de um síndico.';
+  if (mudaLogin) {
+    const outros = ok(await dbGlobal.from('usuario_condominios').select('condominio_id').eq('usuario_id', alvoId).neq('condominio_id', condominioAtual()).limit(1));
+    if (outros.length) return 'Esta pessoa também atende outro condomínio: só o síndico pode trocar o e-mail ou a senha dela.';
+  }
+  return null;
+}
+
 async function daEquipe(usuarioId) {
   const r = ok(await dbGlobal.from('usuario_condominios').select('usuario_id').eq('usuario_id', usuarioId).eq('condominio_id', condominioAtual()).limit(1));
   return r.length > 0;
@@ -247,6 +275,8 @@ router.post('/equipe/:id/link', admin, a(async (req, res) => {
 router.post('/equipe/:id/excluir', admin, a(async (req, res) => {
   if (req.params.id === req.session.usuario.id) { avisar(req, 'Você não pode excluir o seu próprio acesso.', 'erro'); return res.redirect('/equipe'); }
   if (!(await daEquipe(req.params.id))) return res.redirect('/equipe');
+  const bloqueio = await bloqueioNaEquipe(req, req.params.id, null, false);
+  if (bloqueio) { avisar(req, bloqueio, 'erro'); return res.redirect('/equipe'); }
   ok(await dbGlobal.from('usuario_condominios').delete().eq('usuario_id', req.params.id).eq('condominio_id', condominioAtual()));
   const resta = ok(await dbGlobal.from('usuario_condominios').select('condominio_id').eq('usuario_id', req.params.id).limit(1));
   const u = resta.length
@@ -268,12 +298,17 @@ router.post('/equipe', admin, a(async (req, res) => {
   let jaExistia = false;
   if (id) {
     if (!(await daEquipe(id))) return res.redirect('/equipe');
+    const [atual] = ok(await dbGlobal.from('usuarios').select('email').eq('id', id).limit(1));
+    const bloqueio = await bloqueioNaEquipe(req, id, perfil, Boolean(senha) || (atual && atual.email !== dados.email));
+    if (bloqueio) { avisar(req, bloqueio, 'erro'); return res.redirect('/equipe'); }
     dados.ativo = req.body.ativo === 'on';
     if (senha) dados.senha_hash = await bcrypt.hash(senha, 10);
     if (id === req.session.usuario.id && (!dados.ativo || !['admin', 'sindico'].includes(perfil))) { avisar(req, 'Você não pode tirar o seu próprio acesso de administrador.', 'erro'); return res.redirect('/equipe'); }
     ok(await dbGlobal.from('usuarios').update(dados).eq('id', id));
     await salvarTurno(id, perfil, req.body);
   } else {
+    const bloqueio = await bloqueioNaEquipe(req, null, perfil, false);
+    if (bloqueio) { avisar(req, bloqueio, 'erro'); return res.redirect('/equipe'); }
     // E-mail que já tem acesso (ex.: síndico profissional de outro prédio): só liga ao condomínio da vez
     const [existe] = ok(await dbGlobal.from('usuarios').select('id, nome, dono').eq('email', dados.email).limit(1));
     if (existe?.dono) { avisar(req, 'Este e-mail é do super admin, que já vê todos os condomínios sem fazer parte de equipe.', 'erro'); return res.redirect('/equipe'); }
