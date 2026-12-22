@@ -82,6 +82,7 @@ async function tratarWebhook(body) {
   const ev = uazapi.lerWebhook(body);
   if (ev.tipo === 'conexao') {
     console.log('[whatsapp] conexão:', ev.estado, ev.motivo);
+    uazapi.status().catch(() => {}); // conectou ou trocou de número: atualiza o número usado no link de cadastro
     return;
   }
   if (ev.tipo !== 'mensagem') return;

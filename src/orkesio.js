@@ -56,7 +56,10 @@ function resumirStatus(inbox) {
 }
 
 async function status() {
-  return resumirStatus(await chamar('/inbox/status'));
+  const s = resumirStatus(await chamar('/inbox/status'));
+  // O link "Quero me cadastrar" sempre usa o número lido no QR code: atualiza na hora a cada consulta
+  cacheNumero = s.conectado && s.numero ? { valor: s.numero, em: Date.now() } : { valor: '', em: 0 };
+  return s;
 }
 
 // Sem telefone gera QR; com telefone gera código de pareamento.
