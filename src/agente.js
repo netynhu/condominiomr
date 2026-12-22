@@ -806,6 +806,11 @@ async function receberMensagemPrivada(ev) {
   const tel = normalizarTelefone(ev.telefone);
   if (!tel) return;
 
+  // Resposta escrita a uma pergunta de 3 ou mais opções (que vai sem botões): vale como o botão
+  if (!ev.botao && ev.texto && !ev.midia) {
+    try { const id = await sv.escolhaRespondida(tel, ev.texto); if (id) ev = { ...ev, botao: id, texto: ev.texto }; } catch (e) { console.error('[escolhas]', e.message); }
+  }
+
   const conteudo = await lerConteudo(tel, ev);
   if (!conteudo) return;
   let parte = conteudo;

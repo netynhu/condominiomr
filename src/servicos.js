@@ -103,12 +103,58 @@ async function enviar(telefone, texto, moradorId, rotulo) {
   }
 }
 
+// "🏠 Proprietário|cad_tipo_proprietario" -> título "Proprietário" e id "cad_tipo_proprietario"
+const tituloDaEscolha = (e) => String(e).split('|')[0].replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
+const idDaEscolha = (e) => { const [t, id] = String(e).split(/\|(.*)/s); return (id || t).trim(); };
+const normalizar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// A pessoa respondeu escrevendo uma das opções da última pergunta (enviada sem botões)?
+// Devolve o id da opção, como se tivesse tocado no botão; ou null.
+async function escolhaRespondida(telefone, texto) {
+  const resposta = normalizar(texto);
+  if (!resposta || resposta.length > 60) return null;
+  const tel = normalizarTelefone(telefone);
+  const r = await dbGlobal.from('mensagens').select('texto, criado_em').eq('telefone', tel).eq('direcao', 'saida')
+    .order('criado_em', { ascending: false }).limit(1);
+  const ultima = r.data?.[0];
+  if (!ultima || Date.now() - new Date(ultima.criado_em).getTime() > 24 * 3600000) return null;
+  const m = /\[escolhas: (.+)\]\s*$/.exec(ultima.texto || '');
+  if (!m) return null;
+  const opcoes = m[1].split(' | ').map((p) => { const i = p.indexOf('='); return { id: p.slice(0, i), titulo: normalizar(p.slice(i + 1)) }; });
+  const exata = opcoes.filter((o) => o.titulo === resposta || normalizar(o.id) === resposta);
+  if (exata.length === 1) return exata[0].id;
+  // "proprietaria", "sou inquilino", "moro com o titular, sim", "excelente": a resposta contém o título,
+  // é uma palavra do título ou começa igual a ele
+  const parecidas = opcoes.filter((o) => resposta.includes(o.titulo)
+    || (resposta.length >= 4 && o.titulo.includes(resposta))
+    || resposta.split(' ').some((w) => w.length >= 5 && w.slice(0, 6) === o.titulo.split(' ')[0].slice(0, 6)));
+  return parecidas.length === 1 ? parecidas[0].id : null;
+}
+
 // Mensagem com botões. Se os botões falharem (a Uazapi avisa que podem ser descontinuados),
 // manda o mesmo conteúdo em texto, com as opções escritas (planoB).
 async function enviarBotoes(telefone, texto, escolhas, { tipo = 'button', rodape = '', botaoLista, planoB = '', moradorId, rotulo } = {}) {
   const tel = normalizarTelefone(telefone);
   if (!tel) return false;
   texto = await comNomeDoPredio(texto, rotulo);
+  // Botões só com até 2 opções (com 3 ou mais, alguns celulares não mostram a mensagem).
+  // Com mais: a pergunta vai em texto com as opções entre parênteses, e a resposta escrita é reconhecida.
+  const respostas = escolhas.filter((e) => !/\|https?:\/\//i.test(e) && !/^\[.*\]$/.test(String(e).trim())); // [Título] é cabeçalho de lista
+  if (respostas.length > 2 && !escolhas.some((e) => /\|https?:\/\//i.test(e))) {
+    const titulos = respostas.map((e) => tituloDaEscolha(e));
+    const lista = titulos.length > 1 ? `${titulos.slice(0, -1).join(', ')} ou ${titulos[titulos.length - 1]}` : titulos[0];
+    const corpo = `${texto}\n\n(${lista})${rodape ? `\n\n_${rodape}_` : ''}`;
+    const marcador = `[escolhas: ${respostas.map((e) => `${idDaEscolha(e)}=${tituloDaEscolha(e)}`).join(' | ')}]`;
+    try {
+      const r = await uazapi.enviarTexto(tel, corpo);
+      await inserirMensagem({ morador_id: moradorId || null, telefone: tel, direcao: 'saida', texto: `${corpo}\n${marcador}`, wa_id: uazapi.idEnviado(r) });
+      return true;
+    } catch (e) {
+      console.error('[escolhas] falhou:', e.message);
+      return false;
+    }
+  }
   try {
     const r = await uazapi.enviarMenu(tel, texto, escolhas, { tipo, rodape, botaoLista });
     await inserirMensagem({ morador_id: moradorId || null, telefone: tel, direcao: 'saida', texto: `${texto}\n[botões: ${escolhas.map((e) => e.split('|')[0]).join(' / ')}]`, wa_id: uazapi.idEnviado(r) });
@@ -388,6 +434,6 @@ async function enfileirar(publico, texto, avisoId) {
 }
 
 module.exports = {
-  acharMorador, moradorEmTodos, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
+  acharMorador, moradorEmTodos, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
   registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, telefonesZeladores, ROTULO_STATUS,
 };
