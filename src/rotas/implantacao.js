@@ -73,7 +73,7 @@ router.get('/ficha/:token', a(async (req, res) => comFicha(req, res, async () =>
     db.from('espacos').select('nome, itens').eq('ativo', true).then((r) => (r.error ? [] : r.data)),
   ]);
   let numero = '';
-  try { numero = await require('../uazapi').numeroDaInstancia(); } catch { /* sem conexão */ }
+  try { numero = await require('../orkesio').numeroDaInstancia(); } catch { /* sem conexão */ }
   res.render('ficha', {
     titulo: 'Ficha de implantação', token: req.params.token, cfg, feitas, partes: imp.PARTES, aberta: req.query.parte || '',
     equipe: imp.json(cfg.ficha_equipe, []), manut, sugeridas: imp.MANUTENCOES_SUGERIDAS, espacos, numero, salvo: req.query.salvo || '',

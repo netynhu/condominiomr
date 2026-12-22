@@ -2,7 +2,7 @@
 const { db, dbGlobal, ok, getConfig, listarCondominios } = require('./db');
 const { noCondominio } = require('./contexto');
 const { env } = require('./config');
-const uazapi = require('./uazapi');
+const uazapi = require('./orkesio');
 const sv = require('./servicos');
 const { agoraBR, dataExtenso, primeiroNome } = require('./util');
 

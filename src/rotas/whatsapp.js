@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { env } = require('../config');
 const { setConfig, getConfig } = require('../db');
-const uazapi = require('../uazapi');
+const uazapi = require('../orkesio');
 const { a, exigir, exigirGestor, avisar } = require('./comum');
 
 // { jid do grupo: nome do condomínio } dos grupos escolhidos por outros condomínios
@@ -16,7 +16,7 @@ async function gruposDeOutros(condominioId) {
   return mapa;
 }
 
-const urlWebhook = () => `${env.APP_URL}/webhook/uazapi/${env.WEBHOOK_SECRET}`;
+const urlWebhook = () => `${env.APP_URL}/webhook/whatsapp/${env.WEBHOOK_SECRET}`;
 
 router.get('/whatsapp', exigirGestor, a(async (req, res) => {
   let status = null;

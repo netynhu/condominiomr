@@ -171,7 +171,7 @@ async function checklist() {
   const [docs, moradores, manut] = await Promise.all([seguro(contar('documentos', (q) => q.eq('ativo', true))), seguro(contar('moradores', (q) => q.eq('ativo', true))), seguro(contar('manutencao_registros'))]);
   const [sindicos, manutencao, portaria] = await Promise.all([sv.telefonesDaEquipe(['sindico']), sv.telefonesDaEquipe(['zelador']), sv.telefonesDaEquipe(['portaria'])]);
   let whats = null;
-  try { whats = (await require('./uazapi').status()).conectado; } catch { whats = null; }
+  try { whats = (await require('./orkesio').status()).conectado; } catch { whats = null; }
   const equipeFicha = json(cfg.ficha_equipe, []);
   const itens = [
     { ok: Boolean(cfg.unidades_validas), texto: 'Apartamentos do prédio cadastrados', onde: '/configuracoes', obrigatorio: true },

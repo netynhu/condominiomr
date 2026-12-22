@@ -5,7 +5,7 @@ const { env, faltando } = require('./config');
 const { getConfig, contar } = require('./db');
 const { icone } = require('./icones');
 const util = require('./util');
-const uazapi = require('./uazapi');
+const uazapi = require('./orkesio');
 const agente = require('./agente');
 const rotinas = require('./rotinas');
 const { db, dbGlobal, listarCondominios } = require('./db');
@@ -23,8 +23,8 @@ app.get('/saude', (req, res) => res.json({ ok: true, faltando }));
 // Tutoriais animados de cada perfil (página pública, para compartilhar com a equipe e os moradores)
 app.get('/tutoriais', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'tutoriais.html')));
 
-// ---------- Webhook da Uazapi (antes do login) ----------
-app.post('/webhook/uazapi/:segredo', express.json({ limit: '5mb' }), (req, res) => {
+// ---------- Webhook do WhatsApp (Orkesio), antes do login. O endereço antigo continua aceito. ----------
+app.post(['/webhook/whatsapp/:segredo', '/webhook/uazapi/:segredo'], express.json({ limit: '5mb' }), (req, res) => {
   if (!env.WEBHOOK_SECRET || req.params.segredo !== env.WEBHOOK_SECRET) return res.sendStatus(403);
   res.sendStatus(200); // responde na hora; o processamento segue em segundo plano
   tratarWebhook(req.body).catch((e) => console.error('[webhook]', e.message));

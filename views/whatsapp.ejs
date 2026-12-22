@@ -11,7 +11,7 @@
     </div>
 
     <% if (erro) { %>
-      <div class="flash erro">Não foi possível falar com a Uazapi: <%= erro %>. Confira UAZAPI_URL e UAZAPI_TOKEN no servidor.</div>
+      <div class="flash erro">Não foi possível falar com a Orkesio: <%= erro %>. Confira ORKESIO_URL, ORKESIO_TOKEN e ORKESIO_INBOX_ID no servidor.</div>
     <% } %>
 
     <div id="conectado" <%= status && status.conectado ? '' : 'hidden' %>>
@@ -43,7 +43,7 @@
     <p class="small muted">Os grupos de WhatsApp (dos moradores e da manutenção) são escolhidos dentro de cada condomínio, em <b>Configuração &gt; Grupos</b>. O número do assistente precisa estar em cada grupo.</p>
     <hr style="border:0;border-top:1px solid var(--line);width:100%">
     <h2>Recebimento de mensagens</h2>
-    <p class="small muted">Endereço que a Uazapi usa para entregar as mensagens: <code><%= webhook || 'defina APP_URL' %></code>. Ele é configurado sozinho ao gerar o QR code.</p>
+    <p class="small muted">Endereço que a Orkesio usa para entregar as mensagens: <code><%= webhook || 'defina APP_URL' %></code>. Ele é configurado sozinho ao gerar o QR code.</p>
     <form method="post" action="/whatsapp/webhook"><button class="btn sec peq" type="submit">Configurar de novo</button></form>
   </div>
 </div>

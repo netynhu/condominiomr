@@ -1,7 +1,7 @@
 // Regras de negócio usadas pelo agente, pelo painel e pelas rotinas automáticas
 const { db, dbGlobal, ok, getConfig, inserirMensagem } = require('./db');
 const { condominioAtual } = require('./contexto');
-const uazapi = require('./uazapi');
+const uazapi = require('./orkesio');
 const { env } = require('./config');
 const { lerFoto } = require('./fotos');
 const { variantesTelefone, normalizarTelefone, primeiroNome, soDigitos, rotuloUnidade, agoraBR } = require('./util');

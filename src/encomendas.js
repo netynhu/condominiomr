@@ -3,7 +3,7 @@
 // Passou do prazo (Ajustes, padrão 7 dias), a administração é avisada uma vez.
 const { db, ok, getConfig } = require('./db');
 const sv = require('./servicos');
-const uazapi = require('./uazapi');
+const uazapi = require('./orkesio');
 const { lerFoto } = require('./fotos');
 const { agoraBR, dataHora, primeiroNome, rotuloUnidade } = require('./util');
 

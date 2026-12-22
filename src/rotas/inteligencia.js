@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const { db, ok, contar, getConfig, setConfig } = require('../db');
 const { completar } = require('../ia');
-const uazapi = require('../uazapi');
+const uazapi = require('../orkesio');
 const sv = require('../servicos');
 const { dataHora, data, agoraBR } = require('../util');
 const { a, exigir, avisar, PAGINA_INICIAL } = require('./comum');

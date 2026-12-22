@@ -29,7 +29,7 @@ router.get('/moradores', admin, a(async (req, res) => {
     .map((m) => ({ ...m, naUnidade: porUnidade[m.unidade_id] || 0 }));
   const cfg = await getConfig();
   let linkCadastro = '';
-  try { const n = await require('../uazapi').numeroDaInstancia(); if (n) linkCadastro = `https://wa.me/${n}?text=${encodeURIComponent('Quero me cadastrar')}`; } catch { /* sem conexão */ }
+  try { const n = await require('../orkesio').numeroDaInstancia(); if (n) linkCadastro = `https://wa.me/${n}?text=${encodeURIComponent('Quero me cadastrar')}`; } catch { /* sem conexão */ }
   res.render('moradores', {
     titulo: 'Moradores', lista, busca, total: moradores.length, paraConferir, linkCadastro, convite: textoConviteCadastro(cfg, linkCadastro),
     autocadastro: cfg.autocadastro !== '0', temGrupo: Boolean(cfg.grupo_jid), grupoNome: cfg.grupo_nome,
@@ -45,7 +45,7 @@ function textoConviteCadastro(cfg, link) {
 router.post('/moradores/convite-grupo', admin, a(async (req, res) => {
   const cfg = await getConfig();
   if (!cfg.grupo_jid) { avisar(req, 'Escolha o grupo dos moradores em WhatsApp > Grupos antes de enviar o convite.', 'erro'); return res.redirect('/moradores'); }
-  const uazapi = require('../uazapi');
+  const uazapi = require('../orkesio');
   const n = await uazapi.numeroDaInstancia();
   if (!n) { avisar(req, 'O WhatsApp do assistente não está conectado. Conecte em WhatsApp antes de enviar o convite.', 'erro'); return res.redirect('/moradores'); }
   try {
