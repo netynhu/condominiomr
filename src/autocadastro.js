@@ -93,7 +93,7 @@ async function perguntarTipo(tel) {
 }
 
 async function perguntarVaga(tel) {
-  return botoes(tel, 'Você tem vaga de garagem com número fixo? Se tiver, mande o número da vaga.',
+  return botoes(tel, 'Você tem vaga de garagem com número fixo? Se tiver, mande o número da vaga e o subsolo. Ex.: *1º subsolo, vaga 9*',
     ['🚗 Não tenho vaga fixa|cad_sem_vaga'], 'Se não tiver vaga fixa, responda "não".');
 }
 
@@ -104,7 +104,7 @@ async function perguntarConsentimento(tel, cfg, abertura) {
 }
 
 async function mostrarResumo(tel, d) {
-  const texto = `Confere os seus dados:\n\n👤 *${d.nome}*\n🏢 ${rotuloApto(d)}\n🔖 ${ROTULO_TIPO[d.tipo] || 'Morador'}\n🚗 ${d.vaga ? `Vaga ${d.vaga}` : 'Sem vaga fixa'}\n\nEstá tudo certo?`;
+  const texto = `Confere os seus dados:\n\n👤 *${d.nome}*\n🏢 ${rotuloApto(d)}\n🔖 ${ROTULO_TIPO[d.tipo] || 'Morador'}\n🚗 ${d.vaga ? (/vaga/i.test(d.vaga) ? d.vaga : `Vaga ${d.vaga}`) : 'Sem vaga fixa'}\n\nEstá tudo certo?`;
   return botoes(tel, texto, ['✅ Está certo|cad_confirmar', '✏️ Corrigir|cad_corrigir'], 'Responda "sim" para confirmar ou "corrigir" para começar de novo.');
 }
 
@@ -243,14 +243,13 @@ async function fluxo(tel, nomeWhatsapp, texto, pendente) {
     case 'vaga': {
       let vaga = null;
       if (botao !== 'cad_sem_vaga' && !/^n[ãa]o\b|n[ãa]o tenho|sem vaga|nenhuma/i.test(limpo)) {
-        const depoisDeVaga = [...limpo.matchAll(/vagas?\s*(?:n[º°o.]*\s*)?(\d{1,4}(?:\s*(?:,|e|\/)\s*\d{1,4})*)/gi)].map((m) => m[1]).join(' ');
-        const nums = (depoisDeVaga || limpo).match(/\d{1,4}/g);
-        if (!nums) {
-          if (/^(sim|s|tenho|possuo|tem|uma|1 vaga)\b/i.test(limpo)) await sv.enviar(tel, 'Qual é o número da sua vaga? Ex.: *11*');
+        if (!/\d/.test(limpo)) {
+          if (/^(sim|s|tenho|possuo|tem|uma)\b/i.test(limpo)) await sv.enviar(tel, 'Qual é o número da sua vaga e em qual subsolo ela fica? Ex.: *1º subsolo, vaga 9*');
           else await perguntarVaga(tel);
           return true;
         }
-        vaga = nums.slice(0, 3).join(', ');
+        // Guarda do jeito que a pessoa escreveu: o mesmo número pode existir em subsolos diferentes
+        vaga = limpo.replace(/^vagas?\s+de\s+garagem(\s+fixa)?\s*[:\-]?\s*/i, '').replace(/\s*\n+\s*/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 80);
       }
       const novo = { ...d, etapa: 'confirmar', vaga };
       await salvar(novo);
