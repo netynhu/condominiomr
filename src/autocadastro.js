@@ -1,7 +1,7 @@
 // Autocadastro pelo grupo: quem está no grupo dos moradores manda "Quero me cadastrar" no privado
 // e o assistente pede os dados, um de cada vez. Quem não está em nenhum grupo não recebe resposta nenhuma.
 // A administração confere depois no painel (Moradores > Cadastros pelo grupo).
-const { db, dbGlobal, ok, getConfig, listarCondominios } = require('./db');
+const { db, dbGlobal, ok, getConfig, listarCondominios, gruposDoPredio } = require('./db');
 const { noCondominio } = require('./contexto');
 const uazapi = require('./orkesio');
 const sv = require('./servicos');
@@ -69,8 +69,11 @@ async function salvarPendente(tel, nome, texto, dados, anterior) {
 }
 
 async function estaNoGrupo(tel, cfg) {
-  const tels = await uazapi.participantesDoGrupo(cfg.grupo_jid);
-  return variantesTelefone(tel).some((v) => tels.has(v));
+  for (const g of gruposDoPredio(cfg)) {
+    const tels = await uazapi.participantesDoGrupo(g.jid);
+    if (variantesTelefone(tel).some((v) => tels.has(v))) return true;
+  }
+  return false;
 }
 
 // ---------- Mensagens ----------

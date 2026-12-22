@@ -8,7 +8,7 @@ const util = require('./util');
 const uazapi = require('./orkesio');
 const agente = require('./agente');
 const rotinas = require('./rotinas');
-const { db, dbGlobal, listarCondominios } = require('./db');
+const { db, dbGlobal, listarCondominios, gruposMonitorados } = require('./db');
 const { noCondominio } = require('./contexto');
 
 const app = express();
@@ -103,9 +103,12 @@ async function tratarWebhook(body) {
     // A Uazapi entrega cada mensagem de grupo duas vezes: trata só a primeira
     if (jaRecebida(ev.waId)) return;
     // De qual condomínio é este grupo (cada condomínio escolhe o seu grupo na página do WhatsApp)
-    const donos = await dbGlobal.from('config').select('condominio_id').eq('chave', 'grupo_jid').eq('valor', ev.chatid);
+    if (!/^[0-9a-z@.\-]+$/i.test(ev.chatid || '')) return;
+    const donos = await dbGlobal.from('config').select('condominio_id, chave, valor')
+      .or(`and(chave.eq.grupo_jid,valor.eq.${ev.chatid}),and(chave.eq.grupos_monitorados,valor.like.*${ev.chatid}*)`);
     if (donos.error) return console.error('[grupo]', donos.error.message);
-    for (const { condominio_id: id } of donos.data) {
+    const ids = [...new Set(donos.data.filter((l) => l.chave === 'grupo_jid' || gruposMonitorados({ grupos_monitorados: l.valor }).some((g) => g.jid === ev.chatid)).map((l) => l.condominio_id))];
+    for (const id of ids) {
       await noCondominio(id, async () => {
         const cfg = await getConfig();
         const { acharMorador } = require('./servicos');

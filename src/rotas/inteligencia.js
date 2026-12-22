@@ -102,7 +102,7 @@ router.post('/ia/rascunho', exigir('admin'), a(async (req, res) => {
 router.get('/radar', exigir('admin', 'conselho'), a(async (req, res) => {
   const cfg = await getConfig();
   const msgs = ok(await db.from('grupo_mensagens').select('*').gte('criado_em', new Date(Date.now() - 7 * 86400000).toISOString()).order('criado_em', { ascending: false }).limit(300));
-  res.render('radar', { titulo: 'Radar do grupo', msgs, grupo: cfg.grupo_nome, analise: cfg.radar_analise || '', analiseEm: cfg.radar_analise_em || '' });
+  res.render('radar', { titulo: 'Radar do grupo', msgs, grupo: require('../db').gruposDoPredio(cfg).map((g) => g.nome).filter(Boolean).join('", "'), analise: cfg.radar_analise || '', analiseEm: cfg.radar_analise_em || '' });
 }));
 
 router.post('/radar/analisar', exigir('admin', 'conselho'), a(async (req, res) => {

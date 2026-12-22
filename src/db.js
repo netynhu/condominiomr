@@ -70,6 +70,7 @@ const PADRAO = {
   grupo_jid: '',
   grupo_nome: '',
   grupo_convite: '',
+  grupos_monitorados: '', // JSON [{jid, nome}]: outros grupos do prédio que o assistente também lê
   horario_administracao: 'segunda a sexta, das 9h às 18h',
   instrucoes_extras: '',
   grupo_chamar_privado: '1',
@@ -125,4 +126,14 @@ async function inserirMensagem(linha) {
   if (r.error) throw new Error(r.error.message);
 }
 
-module.exports = { db, dbGlobal, ok, contar, getConfig, setConfig, inserirMensagem, listarCondominios, PADRAO };
+// Grupos do prédio que o assistente lê: o principal (avisos e cadastro) e os demais monitorados
+function gruposMonitorados(cfg) {
+  try { const l = JSON.parse(cfg.grupos_monitorados || '[]'); return Array.isArray(l) ? l.filter((g) => g && g.jid) : []; } catch { return []; }
+}
+function gruposDoPredio(cfg) {
+  const l = cfg.grupo_jid ? [{ jid: cfg.grupo_jid, nome: cfg.grupo_nome, principal: true }] : [];
+  for (const g of gruposMonitorados(cfg)) if (g.jid !== cfg.grupo_jid) l.push({ jid: g.jid, nome: g.nome, principal: false });
+  return l;
+}
+
+module.exports = { gruposMonitorados, gruposDoPredio, db, dbGlobal, ok, contar, getConfig, setConfig, inserirMensagem, listarCondominios, PADRAO };

@@ -1,29 +1,44 @@
 <%- include('partials/topo') %>
-<div class="cabeca"><div><h1>Grupo dos moradores<%= condominioAtual ? ' · ' + condominioAtual.nome : '' %></h1>
-<p class="muted">Escolha qual dos grupos do WhatsApp é o dos moradores <b>deste condomínio</b>. O assistente lê o grupo, posta os avisos oficiais e usa o grupo para o cadastro dos moradores. Ele nunca conversa no grupo.</p></div>
+<div class="cabeca"><div><h1>Grupos do condomínio<%= condominioAtual ? ' · ' + condominioAtual.nome : '' %></h1>
+<p class="muted">O assistente lê os grupos escolhidos aqui e nunca conversa neles. O <b>grupo principal</b> recebe os avisos oficiais e é o do link de cadastro. Os <b>grupos monitorados</b> (conversa geral, bloco, vizinhança) entram no radar, e quem relatar um problema neles é chamado no privado.</p></div>
 </div>
 <% if (erro) { %><div class="flash erro">Não foi possível listar os grupos: <%= erro %>. O WhatsApp está conectado?</div><% } %>
 <div class="card">
-  <p class="small muted">A lista mostra todos os grupos em que o número do assistente está (de todos os condomínios). Cada condomínio escolhe o seu, e um grupo só pode pertencer a um condomínio.</p>
-  <% if (!grupos.length && !erro) { %><p class="muted">Nenhum grupo encontrado. Adicione o número do assistente ao grupo dos moradores e volte aqui.</p><% } %>
+  <p class="small muted">A lista mostra todos os grupos em que o número do assistente está (de todos os condomínios). Um grupo só pode pertencer a um condomínio. Para ler um grupo, o número do assistente precisa estar nele.</p>
+  <% if (!grupos.length && !erro) { %><p class="muted">Nenhum grupo encontrado. Adicione o número do assistente ao grupo e volte aqui.</p><% } %>
   <div class="lista">
     <% for (const g of grupos) { %>
       <div class="item">
-        <div><b><%= g.nome %></b><% if (g.deOutro) { %><div class="small muted">já é o grupo do <%= g.deOutro %></div><% } %></div>
+        <div><b><%= g.nome %></b><% if (g.deOutro) { %><div class="small muted">já é do <%= g.deOutro %></div><% } %></div>
         <% if (g.jid === atual) { %>
-          <span class="tag resolvido">Grupo deste condomínio</span>
+          <span class="tag resolvido">Principal: avisos e cadastro</span>
+        <% } else if (g.monitorado) { %>
+          <div class="acoes equipe-acoes">
+            <span class="tag nova">Monitorado</span>
+            <form method="post" action="/whatsapp/grupos" data-confirmar="Usar &quot;<%= g.nome %>&quot; como grupo principal (avisos e cadastro)?"><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit">Tornar principal</button></form>
+            <form method="post" action="/whatsapp/grupos/monitorar"><input type="hidden" name="acao" value="parar"><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit">Parar de ler</button></form>
+          </div>
         <% } else if (!g.deOutro) { %>
-          <form method="post" action="/whatsapp/grupos"><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit">Usar neste condomínio</button></form>
+          <div class="acoes equipe-acoes">
+            <form method="post" action="/whatsapp/grupos"<% if (atual) { %> data-confirmar="Trocar o grupo principal (avisos e cadastro) por &quot;<%= g.nome %>&quot;?"<% } %>><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit"><%= atual ? 'Tornar principal' : 'Usar como principal' %></button></form>
+            <form method="post" action="/whatsapp/grupos/monitorar"><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit">Monitorar também</button></form>
+          </div>
         <% } %>
+      </div>
+    <% } %>
+    <% for (const g of sumidos) { %>
+      <div class="item">
+        <div><b><%= g.nome %></b><div class="small muted">Monitorado, mas o número do assistente não está mais neste grupo</div></div>
+        <form method="post" action="/whatsapp/grupos/monitorar"><input type="hidden" name="acao" value="parar"><input type="hidden" name="jid" value="<%= g.jid %>"><input type="hidden" name="nome" value="<%= g.nome %>"><button class="btn sec peq" type="submit">Tirar da lista</button></form>
       </div>
     <% } %>
   </div>
   <% if (atual) { %>
     <div class="item" style="margin:12px 0">
-      <div><b>Link de convite</b><div class="small muted"><%= convite || 'Ainda não buscado. O número do assistente precisa ser administrador do grupo.' %></div></div>
+      <div><b>Link de convite do grupo principal</b><div class="small muted"><%= convite || 'Ainda não buscado. O número do assistente precisa ser administrador do grupo.' %></div></div>
       <form method="post" action="/whatsapp/grupos/convite"><button class="btn sec peq" type="submit"><%= convite ? 'Buscar de novo' : 'Buscar link de convite' %></button></form>
     </div>
-    <form method="post" action="/whatsapp/grupos" data-confirmar="Parar de usar o grupo dos moradores neste condomínio?"><input type="hidden" name="jid" value=""><button class="btn perigo peq" type="submit">Desligar o grupo</button></form>
+    <form method="post" action="/whatsapp/grupos" data-confirmar="Parar de usar o grupo principal neste condomínio?"><input type="hidden" name="jid" value=""><button class="btn perigo peq" type="submit">Desligar o grupo principal</button></form>
   <% } %>
 </div>
 <%- include('partials/rodape') %>
