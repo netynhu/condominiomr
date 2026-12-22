@@ -27,11 +27,15 @@ router.get('/moradores', admin, a(async (req, res) => {
   const paraConferir = moradores.filter((m) => m.autocadastro && m.conferido === false)
     .sort((x, y) => new Date(y.criado_em) - new Date(x.criado_em))
     .map((m) => ({ ...m, naUnidade: porUnidade[m.unidade_id] || 0 }));
+  const { ETAPAS } = require('../autocadastro');
+  const parados = ok(await db.from('contatos_pendentes').select('telefone, nome_whatsapp, dados, atualizado_em').order('atualizado_em', { ascending: false }))
+    .filter((p) => p.dados?.etapa && ETAPAS[p.dados.etapa] && Date.now() - new Date(p.atualizado_em).getTime() > 10 * 60000)
+    .map((p) => ({ ...p, etapa: ETAPAS[p.dados.etapa] }));
   const cfg = await getConfig();
   let linkCadastro = '';
   try { const n = await require('../orkesio').numeroDaInstancia(); if (n) linkCadastro = `https://wa.me/${n}?text=${encodeURIComponent('Quero me cadastrar')}`; } catch { /* sem conexão */ }
   res.render('moradores', {
-    titulo: 'Moradores', lista, busca, total: moradores.length, paraConferir, linkCadastro, convite: textoConviteCadastro(cfg, linkCadastro),
+    titulo: 'Moradores', lista, busca, total: moradores.length, paraConferir, parados, linkCadastro, convite: textoConviteCadastro(cfg, linkCadastro),
     autocadastro: cfg.autocadastro !== '0', temGrupo: Boolean(cfg.grupo_jid), grupoNome: cfg.grupo_nome,
     novo: { telefone: req.query.telefone || '', nome: req.query.nome || '' },
   });
@@ -109,6 +113,19 @@ router.post('/moradores/importar', admin, a(async (req, res) => {
   // Boas-vindas de uma importação vão pela fila lenta, para não arriscar o número
   const naFila = req.body.boas_vindas === 'on' && novos.length ? await require('../servicos').boasVindasEmFila(novos) : 0;
   avisar(req, `${criados} moradores importados.${naFila ? ` Boas-vindas na fila para ${naFila} (saem aos poucos).` : ''}${erros.length ? ` Não importadas: ${erros.join(', ')}.` : ''}`, erros.length ? 'erro' : 'ok');
+  res.redirect('/moradores');
+}));
+
+// Retomar cadastros que pararam no meio (manda de novo a pergunta da etapa)
+router.post('/pendentes/retomar', admin, a(async (req, res) => {
+  const { retomar } = require('../autocadastro');
+  const pedidos = [].concat(req.body.tel || []).map(String).filter((t) => /^\d{10,15}$/.test(t)).slice(0, 50);
+  let enviados = 0; const falhas = [];
+  for (const [i, tel] of pedidos.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 4000));
+    try { if (await retomar(tel)) enviados++; } catch (e) { falhas.push(tel.slice(-4)); console.error('[retomar]', tel, e.message); }
+  }
+  avisar(req, `Cadastro retomado com ${enviados} ${enviados === 1 ? 'pessoa' : 'pessoas'}.${falhas.length ? ` Não foi possível enviar para os finais ${falhas.join(', ')}. Confira se o WhatsApp está conectado.` : ''}`, falhas.length ? 'erro' : 'ok');
   res.redirect('/moradores');
 }));
 

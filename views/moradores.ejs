@@ -34,6 +34,35 @@
 </div>
 <% } %>
 
+<% if (parados.length) { %>
+<div class="card" style="margin-bottom:20px">
+  <div class="acoes" style="justify-content:space-between;align-items:center">
+    <div><h2>Cadastros parados no meio <span class="tag nova"><%= parados.length %></span></h2>
+      <p class="small muted">Estas pessoas começaram o cadastro e não terminaram. "Retomar" manda de novo a pergunta em que pararam.</p></div>
+    <% if (parados.length > 1) { %><form method="post" action="/pendentes/retomar" data-confirmar="Mandar mensagem para as <%= parados.length %> pessoas continuarem o cadastro?"><% for (const p of parados) { %><input type="hidden" name="tel" value="<%= p.telefone %>"><% } %><button class="btn" type="submit">Retomar todos</button></form><% } %>
+  </div>
+  <div class="tabela" style="box-shadow:none">
+    <table>
+      <thead><tr><th>Nome</th><th>Apto</th><th>Parou em</th><th>Última resposta</th><th></th></tr></thead>
+      <tbody>
+        <% for (const p of parados) { %>
+          <tr>
+            <td><%= p.dados.nome || p.nome_whatsapp || '-' %><div class="small muted"><%= u.formatarTelefone(p.telefone) %></div></td>
+            <td class="num"><%= p.dados.numero ? (p.dados.bloco ? p.dados.bloco + ' · ' : '') + p.dados.numero : '-' %></td>
+            <td><%= p.etapa %></td>
+            <td class="small muted"><%= u.dataHora(p.atualizado_em) %></td>
+            <td><div class="acoes equipe-acoes">
+              <form method="post" action="/pendentes/retomar" data-confirmar="Mandar mensagem para <%= p.dados.nome || p.nome_whatsapp || 'esta pessoa' %> continuar o cadastro?"><input type="hidden" name="tel" value="<%= p.telefone %>"><button class="btn peq" type="submit">Retomar</button></form>
+              <form method="post" action="/pendentes/<%= p.telefone %>/ignorar" data-confirmar="Descartar este cadastro pela metade?"><button class="btn sec peq" type="submit">Descartar</button></form>
+            </div></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
 <div class="grade2">
   <div class="tabela">
     <table>

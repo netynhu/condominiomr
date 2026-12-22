@@ -94,6 +94,12 @@ async function perguntarVaga(tel) {
     ['🚗 Não tenho vaga fixa|cad_sem_vaga'], 'Se não tiver vaga fixa, responda "não".');
 }
 
+async function perguntarConsentimento(tel, cfg, abertura) {
+  return botoes(tel,
+    `${abertura}Para fazer o seu cadastro, vou pedir: nome, apartamento, vínculo com o apartamento e vaga de garagem.\n\nEsses dados ficam só com a administração do condomínio e servem para atender você: chamados, avisos e dúvidas sobre o prédio. Podemos seguir?`,
+    ['✅ Concordo|cad_ok', 'Agora não|cad_nao'], 'Responda "sim" para continuar.');
+}
+
 async function mostrarResumo(tel, d) {
   const texto = `Confere os seus dados:\n\n👤 *${d.nome}*\n🏢 ${rotuloApto(d)}\n🔖 ${ROTULO_TIPO[d.tipo] || 'Morador'}\n🚗 ${d.vaga ? `Vaga ${d.vaga}` : 'Sem vaga fixa'}\n\nEstá tudo certo?`;
   return botoes(tel, texto, ['✅ Está certo|cad_confirmar', '✏️ Corrigir|cad_corrigir'], 'Responda "sim" para confirmar ou "corrigir" para começar de novo.');
@@ -161,9 +167,7 @@ async function fluxo(tel, nomeWhatsapp, texto, pendente) {
     // Quem chega aqui já foi conferido no grupo deste condomínio (função atender)
     if (!PEDIU_CADASTRO.test(texto) && botao !== 'cad_iniciar') return false;
     await salvarPendente(tel, nomeWhatsapp, texto, { etapa: 'consentimento', inicio: new Date().toISOString() }, pendente);
-    await botoes(tel,
-      `Olá${nomeWhatsapp ? `, ${primeiroNome(nomeWhatsapp)}` : ''}! Sou o ${cfg.nome_assistente} do ${cfg.nome_predio}. 👋\n\nPara fazer o seu cadastro, vou pedir: nome, apartamento, vínculo com o apartamento e vaga de garagem.\n\nEsses dados ficam só com a administração do condomínio e servem para atender você: chamados, avisos e dúvidas sobre o prédio. Podemos seguir?`,
-      ['✅ Concordo|cad_ok', 'Agora não|cad_nao'], 'Responda "sim" para continuar.');
+    await perguntarConsentimento(tel, cfg, `Olá${nomeWhatsapp ? `, ${primeiroNome(nomeWhatsapp)}` : ''}! Sou o ${cfg.nome_assistente} do ${cfg.nome_predio}. 👋\n\n`);
     return true;
   }
 
@@ -236,8 +240,13 @@ async function fluxo(tel, nomeWhatsapp, texto, pendente) {
     case 'vaga': {
       let vaga = null;
       if (botao !== 'cad_sem_vaga' && !/^n[ãa]o\b|n[ãa]o tenho|sem vaga|nenhuma/i.test(limpo)) {
-        const nums = limpo.match(/\d{1,4}/g);
-        if (!nums) { await perguntarVaga(tel); return true; }
+        const depoisDeVaga = [...limpo.matchAll(/vagas?\s*(?:n[º°o.]*\s*)?(\d{1,4}(?:\s*(?:,|e|\/)\s*\d{1,4})*)/gi)].map((m) => m[1]).join(' ');
+        const nums = (depoisDeVaga || limpo).match(/\d{1,4}/g);
+        if (!nums) {
+          if (/^(sim|s|tenho|possuo|tem|uma|1 vaga)\b/i.test(limpo)) await sv.enviar(tel, 'Qual é o número da sua vaga? Ex.: *11*');
+          else await perguntarVaga(tel);
+          return true;
+        }
         vaga = nums.slice(0, 3).join(', ');
       }
       const novo = { ...d, etapa: 'confirmar', vaga };
@@ -280,4 +289,32 @@ async function concluir(tel, d, cfg, pendente) {
     r.data.id);
 }
 
-module.exports = { atender, lerUnidadesValidas, lerApartamento };
+// ---------- Retomar um cadastro parado (botão no painel) ----------
+// Manda de novo a pergunta da etapa em que a pessoa parou. Roda dentro do condomínio do painel.
+async function retomar(tel) {
+  const cfg = await getConfig();
+  const r = await db.from('contatos_pendentes').select('*').eq('telefone', tel).limit(1);
+  const pendente = r.data?.[0];
+  const d = pendente?.dados || {};
+  if (!d.etapa) return false;
+  const nome = primeiroNome(d.nome || pendente.nome_whatsapp || '');
+  const abertura = `Olá${nome ? `, ${nome}` : ''}! Aqui é o ${cfg.nome_assistente} do ${cfg.nome_predio}. Tivemos uma instabilidade no WhatsApp e o seu cadastro ficou pela metade. Vamos continuar de onde parou?`;
+  if (d.etapa === 'consentimento') {
+    await perguntarConsentimento(tel, cfg, `${abertura}\n\n`);
+  } else {
+    await sv.enviar(tel, abertura);
+    if (d.etapa === 'nome') await sv.enviar(tel, 'Qual é o seu nome completo?');
+    else if (d.etapa === 'apto') await perguntarApto(tel, lerUnidadesValidas(cfg.unidades_validas));
+    else if (d.etapa === 'tipo') await perguntarTipo(tel);
+    else if (d.etapa === 'vaga') await perguntarVaga(tel);
+    else if (d.etapa === 'confirmar') await mostrarResumo(tel, d);
+    else return false;
+  }
+  // Recomeça a contagem dos 7 dias para a conversa não ser descartada
+  ok(await db.from('contatos_pendentes').update({ dados: { ...d, inicio: new Date().toISOString() }, atualizado_em: new Date().toISOString() }).eq('telefone', pendente.telefone));
+  return true;
+}
+
+const ETAPAS = { consentimento: 'Aceitar os termos', nome: 'Nome', apto: 'Apartamento', tipo: 'Vínculo', vaga: 'Vaga', confirmar: 'Confirmar os dados' };
+
+module.exports = { atender, retomar, ETAPAS, lerUnidadesValidas, lerApartamento };
