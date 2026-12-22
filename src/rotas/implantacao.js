@@ -12,8 +12,8 @@ router.get('/implantacao', exigir('admin'), a(async (req, res) => {
   const cfg = await getConfig();
   const [feitas, lista] = await Promise.all([imp.partesFeitas(), imp.checklist()]);
   res.render('implantacao', {
-    titulo: 'Implantação', link: `${env.APP_URL}/ficha/${t}`, feitas, partes: imp.PARTES, lista,
-    concluida: cfg.ficha_concluida_em || '', atualizada: cfg.ficha_atualizada_em || '',
+    titulo: 'Implantação', link: t ? `${env.APP_URL}/ficha/${t}` : '', feitas, partes: imp.PARTES, lista,
+    concluida: cfg.ficha_concluida_em || '', atualizada: cfg.ficha_atualizada_em || '', finalizada: cfg.implantacao_finalizada_em || '',
   });
 }));
 
@@ -25,8 +25,15 @@ router.post('/implantacao/equipe', exigir('admin'), a(async (req, res) => {
   res.redirect('/implantacao');
 }));
 
+// Finaliza a implantação: apaga o link da ficha de vez (não cria outro)
+router.post('/implantacao/finalizar', exigir('admin'), a(async (req, res) => {
+  await setConfig({ ficha_token: '', implantacao_finalizada_em: new Date().toISOString() });
+  avisar(req, 'Implantação finalizada. O link da ficha foi apagado e não funciona mais.');
+  res.redirect('/implantacao');
+}));
+
 router.post('/implantacao/novo-link', exigir('admin'), a(async (req, res) => {
-  await setConfig({ ficha_token: '' });
+  await setConfig({ ficha_token: '', implantacao_finalizada_em: '' });
   await imp.token();
   avisar(req, 'Novo link da ficha criado. O link antigo deixou de funcionar.');
   res.redirect('/implantacao');

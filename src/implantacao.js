@@ -29,6 +29,7 @@ const lista = (v) => [].concat(v ?? []);
 async function token() {
   const cfg = await getConfig();
   if (cfg.ficha_token) return cfg.ficha_token;
+  if (cfg.implantacao_finalizada_em) return ''; // implantação finalizada: a ficha não tem mais link
   const t = crypto.randomBytes(18).toString('hex');
   await setConfig({ ficha_token: t, ficha_criada_em: new Date().toISOString() });
   return t;

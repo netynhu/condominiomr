@@ -41,6 +41,10 @@
   <div style="display:flex;flex-direction:column;gap:16px">
     <div class="card">
       <h2>Ficha de implantação</h2>
+      <% if (!link) { %>
+      <p class="small">✅ Implantação finalizada em <%= u.dataHora(finalizada) %>. O link da ficha foi apagado e ninguém de fora consegue mais alterar os dados por ele.</p>
+      <form method="post" action="/implantacao/novo-link" data-confirmar="Reabrir a ficha? Será criado um link novo, sem senha, que permite alterar os dados do prédio."><button class="btn sec peq" type="submit">Reabrir a ficha</button></form>
+      <% } else { %>
       <p class="small muted">Link sem senha. Funciona no celular. Mande para quem tem as informações do prédio.</p>
       <input readonly value="<%= link %>" id="link-ficha" onclick="this.select()">
       <div class="acoes">
@@ -54,12 +58,16 @@
         <% }) %>
       </div>
       <p class="small muted"><%= concluida ? `Ficha enviada em ${u.dataHora(concluida)}.` : (atualizada ? `Última alteração em ${u.dataHora(atualizada)}.` : 'Ainda não preenchida.') %></p>
-      <form method="post" action="/implantacao/novo-link" data-confirmar="Criar um novo link? O link antigo deixa de funcionar."><button class="btn sec peq" type="submit">Gerar novo link</button></form>
+      <div class="acoes">
+        <form method="post" action="/implantacao/novo-link" data-confirmar="Criar um novo link? O link antigo deixa de funcionar."><button class="btn sec peq" type="submit">Gerar novo link</button></form>
+        <form method="post" action="/implantacao/finalizar" data-confirmar="Finalizar a implantação? O link da ficha é apagado de vez e deixa de funcionar."><button class="btn peq" type="submit">Finalizar implantação</button></form>
+      </div>
+      <% } %>
     </div>
   </div>
 </div>
 <script>
-document.getElementById('copiar').addEventListener('click', async () => {
+document.getElementById('copiar')?.addEventListener('click', async () => {
   const c = document.getElementById('link-ficha');
   try { await navigator.clipboard.writeText(c.value); } catch { c.select(); document.execCommand('copy'); }
   window.dialogo?.toast('Link copiado.');
