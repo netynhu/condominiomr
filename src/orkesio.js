@@ -102,6 +102,13 @@ async function listarGrupos() {
   return grupos;
 }
 
+// Link de convite do grupo. O WhatsApp só entrega para administradores: se o número do assistente
+// não for admin do grupo, devolve { link: '', admin: false }.
+async function linkDoGrupo(jid) {
+  const g = await chamar(`/groups/${String(jid).replace(/[^0-9a-z@.\-]/gi, "")}?participants=false&include=invite_link`);
+  return { link: typeof g.invite_link === 'string' ? g.invite_link : '', admin: g.is_admin === true };
+}
+
 // Telefones de quem está no grupo (guardado por 2 minutos)
 const cacheParticipantes = new Map(); // jid -> { em, tels }
 async function participantesDoGrupo(grupoJid) {
@@ -287,4 +294,5 @@ function lerWebhook(body) {
   };
 }
 
-module.exports = { enviarImagemNoGrupo, participantesDoGrupo, numeroDaInstancia, status, conectar, desconectar, configurarWebhook, listarGrupos, enviarTexto, enviarMenu, enviarFoto, enviarNoGrupo, baixarMidia, lerWebhook, idEnviado, _teste: { escolhaParaOrkesio, tipoDeMidia } };
+module.exports = {
+  linkDoGrupo, enviarImagemNoGrupo, participantesDoGrupo, numeroDaInstancia, status, conectar, desconectar, configurarWebhook, listarGrupos, enviarTexto, enviarMenu, enviarFoto, enviarNoGrupo, baixarMidia, lerWebhook, idEnviado, _teste: { escolhaParaOrkesio, tipoDeMidia } };

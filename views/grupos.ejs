@@ -19,6 +19,10 @@
     <% } %>
   </div>
   <% if (atual) { %>
+    <div class="item" style="margin:12px 0">
+      <div><b>Link de convite</b><div class="small muted"><%= convite || 'Ainda não buscado. O número do assistente precisa ser administrador do grupo.' %></div></div>
+      <form method="post" action="/whatsapp/grupos/convite"><button class="btn sec peq" type="submit"><%= convite ? 'Buscar de novo' : 'Buscar link de convite' %></button></form>
+    </div>
     <form method="post" action="/whatsapp/grupos" data-confirmar="Parar de usar o grupo dos moradores neste condomínio?"><input type="hidden" name="jid" value=""><button class="btn perigo peq" type="submit">Desligar o grupo</button></form>
   <% } %>
 </div>

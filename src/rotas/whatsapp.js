@@ -60,7 +60,7 @@ router.get('/whatsapp/grupos', exigir('admin'), a(async (req, res) => {
   // Grupos que já são de outro condomínio (o mesmo número está em grupos de vários prédios)
   const outros = await gruposDeOutros(cfg.condominio_id);
   for (const g of grupos) g.deOutro = outros[g.jid] || null;
-  res.render('grupos', { titulo: 'Grupo dos moradores', grupos, erro, atual: cfg.grupo_jid });
+  res.render('grupos', { titulo: 'Grupo dos moradores', grupos, erro, atual: cfg.grupo_jid, convite: cfg.grupo_convite || '' });
 }));
 
 router.post('/whatsapp/grupos', exigir('admin'), a(async (req, res) => {
@@ -68,7 +68,28 @@ router.post('/whatsapp/grupos', exigir('admin'), a(async (req, res) => {
   const outros = await gruposDeOutros(cfg.condominio_id);
   if (req.body.jid && outros[req.body.jid]) { avisar(req, `Esse grupo já é o grupo dos moradores do ${outros[req.body.jid]}.`, 'erro'); return res.redirect('/whatsapp/grupos'); }
   await setConfig({ grupo_jid: req.body.jid || '', grupo_nome: req.body.nome || '' });
-  avisar(req, req.body.jid ? `O assistente passa a ler o grupo "${req.body.nome}".` : 'Leitura do grupo desligada.');
+  if (!req.body.jid) { avisar(req, 'Leitura do grupo desligada.'); return res.redirect('/whatsapp/grupos'); }
+  const convite = await buscarConvite(req.body.jid);
+  avisar(req, `O assistente passa a ler o grupo "${req.body.nome}". ${convite.texto}`, convite.ok ? 'ok' : 'erro');
+  res.redirect('/whatsapp/grupos');
+}));
+
+// Busca o link de convite do grupo na Orkesio e guarda em Ajustes do prédio (precisa ser admin do grupo)
+async function buscarConvite(jid) {
+  try {
+    const { link } = await uazapi.linkDoGrupo(jid);
+    if (link) { await setConfig({ grupo_convite: link }); return { ok: true, texto: 'O link de convite do grupo foi buscado e salvo.' }; }
+    return { ok: false, texto: 'Não deu para buscar o link de convite: o WhatsApp só entrega o link a administradores. Torne o número do assistente administrador do grupo e toque em "Buscar link de convite".' };
+  } catch (e) {
+    return { ok: false, texto: `Não deu para buscar o link de convite (${e.message}).` };
+  }
+}
+
+router.post('/whatsapp/grupos/convite', exigir('admin'), a(async (req, res) => {
+  const cfg = await getConfig();
+  if (!cfg.grupo_jid) { avisar(req, 'Escolha primeiro o grupo dos moradores.', 'erro'); return res.redirect('/whatsapp/grupos'); }
+  const convite = await buscarConvite(cfg.grupo_jid);
+  avisar(req, convite.texto, convite.ok ? 'ok' : 'erro');
   res.redirect('/whatsapp/grupos');
 }));
 
