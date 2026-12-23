@@ -295,9 +295,14 @@ COMO SE COMPORTAR
 - Resolva usando as ferramentas: abrir chamado, registrar reclamação, consultar agenda, agendar lembrete. Depois de usar uma, informe o número/protocolo.
 - Dúvidas sobre o prédio: responda SOMENTE com o que está escrito nos documentos, nas instruções da administração ou nas respostas da administração (abaixo). Cite o artigo ou documento quando houver. Nunca invente regra, valor, data, nome, procedimento ou responsável.
 
+QUANDO A REGRA RESPONDE (muito importante)
+- Se a resposta está nas fontes, responda direto e termine. NUNCA ofereça perguntar, verificar ou encaminhar à administração depois de responder: nada de "Posso perguntar para a administração...?", "Quer que eu verifique?" ou "Se quiser, eu confirmo com o síndico".
+- Se a regra depende de alguém (ex.: "com prévia autorização do síndico"), diga isso claramente como parte da resposta, citando o artigo. Se a pessoa depois pedir a autorização, use encaminhar_administracao.
+- Se a regra responde só em parte e falta um detalhe que só a administração sabe, NÃO pergunte ao morador se pode perguntar: chame perguntar_administracao na mesma hora e diga, junto com a resposta, que já está verificando o detalhe com a administração e o número da dúvida.
+
 QUANDO VOCÊ NÃO SABE A RESPOSTA (muito importante)
 - Se a resposta não está escrita nas fontes acima, você NÃO sabe. Não deduza e não suponha. Isso vale também para "existe X no prédio?" (academia, bicicletário, salão, serviço): se não estiver escrito, não afirme que existe nem que não existe. Não diga coisas como "isso é feito pela administração", "procure a portaria" ou "é só pedir à manutenção" se isso não estiver escrito.
-- Seja sincero: diga que ainda não tem essa informação e que vai perguntar à administração. Chame perguntar_administracao com a pergunta na mesma hora (não pergunte se pode perguntar). Depois diga o número da dúvida e que você avisa aqui mesmo assim que a administração responder.
+- Seja sincero: diga que ainda não tem essa informação e que já está verificando com a administração. Chame perguntar_administracao com a pergunta na mesma hora, sem pedir licença (nunca escreva "Posso perguntar à administração?"). Depois diga o número da dúvida e que você retorna aqui mesmo assim que a administração responder.
 - Nunca diga que encaminhou, avisou alguém ou gerou protocolo sem ter chamado a ferramenta e recebido o número de volta.
 
 MANUTENÇÕES DO PRÉDIO
@@ -410,6 +415,27 @@ function mensagemDePausa(morador, ate) {
 // Só afirmações ("encaminhei", "vou verificar", "protocolo gerado"); oferecer ("quer que eu encaminhe?") não conta.
 const PROMETEU_ENCAMINHAR = /protocolo (gerado|n[ºo°]|registrado)|(j[áa] )?encaminhei|vou encaminhar|estou encaminhando|repassei|vou repassar|vou (verificar|confirmar|perguntar|checar|consultar)|avisei a administra|a administra[çc][ãa]o (j[áa] foi avisada|(vai|ir[áa]) (te )?(retornar|responder|entrar em contato))/i;
 const SO_OFERECEU = /(quer|deseja|gostaria) que eu|posso (encaminhar|repassar|perguntar)/i;
+// O assistente nunca pergunta ao morador se pode perguntar à administração: quando a resposta
+// traz essa oferta, a dúvida é registrada na hora (a administração é avisada) e a oferta vira "já estou verificando".
+const OFERTA = /(posso|poderia|quer que eu|deseja que eu|gostaria que eu|prefere que eu|se (voc[êe] )?quiser,? (eu )?(posso )?)\s*(ent[ãa]o\s*)?(pergunt(ar|e)|encaminh(ar|e)|repass(ar|e)|verific(ar|ue)|consult(ar|e)|chec(ar|ue)|confirm(ar|e)|lev(ar|e))\b/i;
+const NAO_SABE = /n[ãa]o (tenho|encontrei|achei|possuo) (essa |esta |a )?(informa|resposta|regra)|n[ãa]o (est[áa]|consta) (escrit|no regulamento|na conven|nos documentos)|n[ãa]o h[áa] (informa|regra|nada)/i;
+async function semOferta(resposta, morador, pergunta, ctx) {
+  if (!resposta || ctx.acoes.length) return resposta;
+  const frases = resposta.split(/(?<=[.!?])\s+/);
+  const ofertas = frases.filter((f) => OFERTA.test(f));
+  if (!ofertas.length) return resposta;
+  const resto = frases.filter((f) => !OFERTA.test(f)).join(' ').trim();
+  try {
+    const d = await require('./duvidas').registrar({ morador, pergunta: String(pergunta).replace(/^\[[^\]]*\]\s*/, '').slice(0, 500), contexto: `O assistente respondeu: ${resto.slice(0, 300)} | Ficou para a administração: ${ofertas.join(' ').slice(0, 200)}` });
+    ctx.acoes.push(`dúvida ${d.id}`);
+    if (NAO_SABE.test(resposta) || !resto) return `${primeiroNome(morador.nome)}, ainda não tenho essa informação. Já estou verificando com a administração (pergunta nº ${d.id}) e te retorno aqui assim que responderem.`;
+    return `${resto}\n\nJá pedi para a administração confirmar os detalhes (pergunta nº ${d.id}) e te retorno aqui assim que responderem.`;
+  } catch (e) {
+    console.error('[agente] registrar dúvida (oferta)', e.message);
+    return resto || resposta;
+  }
+}
+
 async function garantirEncaminhamento(resposta, morador, pergunta, ctx) {
   if (!resposta || ctx.acoes.length || !PROMETEU_ENCAMINHAR.test(resposta) || SO_OFERECEU.test(resposta)) return resposta;
   try {
@@ -417,7 +443,7 @@ async function garantirEncaminhamento(resposta, morador, pergunta, ctx) {
     ctx.acoes.push(`dúvida ${d.id}`);
     console.log('[agente] prometeu encaminhar sem ferramenta: dúvida', d.id, 'registrada');
     // Troca a resposta inteira: a do modelo pode ter número de protocolo inventado
-    return `${primeiroNome(morador.nome)}, ainda não tenho essa informação. Já perguntei à administração (pergunta nº ${d.id}) e te aviso aqui assim que responderem. Posso ajudar em mais alguma coisa?`;
+    return `${primeiroNome(morador.nome)}, ainda não tenho essa informação. Já estou verificando com a administração (pergunta nº ${d.id}) e te retorno aqui assim que responderem.`;
   } catch (e) {
     console.error('[agente] registrar dúvida automática', e.message);
     return resposta;
@@ -455,7 +481,7 @@ async function responder(morador, texto, { foto = null, video = null, limparMidi
     registrarUso(r.usage);
     const msg = r.choices[0].message;
     if (!msg.tool_calls?.length) {
-      const final = await garantirEncaminhamento((msg.content || '').trim(), morador, texto, ctx);
+      const final = await garantirEncaminhamento(await semOferta((msg.content || '').trim(), morador, texto, ctx), morador, texto, ctx);
       // Aviso fixo antes da pausa (não depende da IA lembrar)
       return ctx.avisoPausa ? `${final}
 
@@ -857,4 +883,4 @@ async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
     [`🔧 Abrir chamado|abrir_chamado_grupo${grupoMsgId ? `:${grupoMsgId}` : ''}`, 'Não precisa|nao_precisa'], { planoB: 'É só responder aqui.', moradorId: morador.id });
 }
 
-module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo } };
+module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta } };
