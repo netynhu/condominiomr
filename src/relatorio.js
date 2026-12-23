@@ -37,7 +37,8 @@ function montar(cfg, p) {
   const urgentes = p.abertos.filter((c) => ['urgente', 'alta'].includes(c.prioridade));
   const parados = p.abertos.filter((c) => dias(c.criado_em) >= 3);
   const link = (rota) => (env.APP_URL ? ` ${env.APP_URL}${rota}` : '');
-  const linhas = [`📊 *Relatório do dia ${data}*`]; // o nome do prédio já vai no cabeçalho do envio
+  const faixa = '━━━━━━━━━━━━━━━';
+  const linhas = [`🚨 *PENDÊNCIAS DO DIA ${data}* 🚨\n${faixa}`]; // o nome do prédio já vai no cabeçalho do envio
 
   const bloco = [`🔧 *Chamados:* ${plural(p.abertos.length, 'em aberto', 'em aberto')}`
     + ` · ${plural(p.novos, 'novo', 'novos')} e ${plural(p.resolvidos, 'resolvido', 'resolvidos')} nas últimas 24h`];
@@ -71,16 +72,17 @@ function montar(cfg, p) {
   }
   const nada = !p.abertos.length && !p.reclamacoes.length && !p.duvidas.length && !p.encomendas.length && !p.conferir;
   if (nada) linhas.push('✅ Nenhuma pendência. Tudo em dia!');
+  linhas.push(`${faixa}\n_Relatório diário · 18h_`);
   return linhas.join('\n\n');
 }
 
-// Uma vez por dia, a partir das 8h (até 20h, caso o servidor estivesse desligado às 8h)
+// Uma vez por dia, às 18h (até 22h, caso o servidor estivesse desligado às 18h)
 async function enviarDiario() {
   const { hora, dataISO } = agoraBR();
-  if (hora < 8 || hora >= 20) return;
+  if (hora < 18 || hora >= 22) return;
   const cfg = await getConfig();
-  if (cfg.relatorio_diario === '0' || cfg.relatorio_diario_em === dataISO) return;
-  await setConfig({ relatorio_diario_em: dataISO });
+  if (cfg.relatorio_diario === '0' || cfg.relatorio_18h_em === dataISO) return;
+  await setConfig({ relatorio_18h_em: dataISO });
   const texto = montar(cfg, await levantar());
   for (const tel of await require('./duvidas').telefonesDaAdministracao()) await sv.enviar(tel, texto, null, 'síndico');
 }
