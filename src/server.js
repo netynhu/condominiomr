@@ -129,6 +129,8 @@ async function tratarWebhook(body) {
         if (!grupoMsgId) return;
         // O assistente nunca responde no grupo. Se ligado, chama no privado quem relatou um problema.
         if (cfg.grupo_chamar_privado === '1' && morador) await agente.avaliarMensagemDoGrupo(morador, texto.replace(/^\[áudio\] /, ''), grupoMsgId);
+        // Está no grupo, mas ainda sem cadastro: chama no privado, abre o chamado e depois pede o cadastro
+        else if (cfg.grupo_chamar_privado === '1' && !morador && !daEquipe && ev.telefone) await agente.avaliarMensagemDeQuemNaoTemCadastro(ev.telefone, ev.nome, texto, grupoMsgId);
       });
     }
     return;

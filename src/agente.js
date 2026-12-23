@@ -853,6 +853,34 @@ async function receberMensagemPrivada(ev) {
 }
 
 // ================== Grupo: chamar no privado quem relata um problema ==================
+// Diz se a mensagem do grupo relata um problema do prédio. Devolve { problema, resumo, prioridade } ou null.
+async function classificarProblemaDoGrupo(texto, jaTratados = []) {
+  try {
+    const bruto = await completar(
+      `Você lê mensagens do grupo de WhatsApp de um condomínio. Diga se a mensagem relata um problema concreto nas áreas comuns ou na estrutura do prédio que a equipe deveria resolver (algo quebrado, vazamento, sujeira, falta de luz/água, portão, elevador, segurança). Conversas, piadas, avisos, vendas e opiniões não contam.${jaTratados.length ? ` Esta pessoa já foi atendida hoje sobre: ${jaTratados.join('; ')}. Se a mensagem for sobre um desses mesmos problemas, responda problema=false.` : ''} Prioridade: "urgente" se há risco imediato (pessoa presa no elevador, fogo, alagamento, gás), "alta" se afeta muita gente (sem água, sem luz, portão da garagem travado), senão "normal". Responda só JSON: {"problema": true|false, "resumo": "até 8 palavras, ex.: o portão da garagem travado", "prioridade": "urgente|alta|normal"}`,
+      String(texto).slice(0, 800),
+      { maxTokens: 80, temperatura: 0 },
+    );
+    return JSON.parse(bruto.replace(/```json|```/g, '').trim());
+  } catch (e) { console.error('[grupo] classificação', e.message); return null; }
+}
+
+// Quem está no grupo mas ainda não tem cadastro e relata um problema: o assistente chama no privado,
+// abre o chamado e depois pede o cadastro (o fluxo continua em autocadastro.js).
+async function avaliarMensagemDeQuemNaoTemCadastro(tel, nomeWhatsapp, texto, grupoMsgId = null) {
+  if (!tel || String(texto).length < 12) return;
+  const ac = require('./autocadastro');
+  const pendente = await ac.lerPendente(tel);
+  // No meio do cadastro (ou de outro convite): não interrompe
+  if (pendente?.dados?.etapa) return;
+  const desde = Date.now() - 24 * 3600000;
+  const convites = (pendente?.dados?.convites || []).filter((c) => new Date(c.em).getTime() > desde);
+  if (convites.length >= 3) return;
+  const r = await classificarProblemaDoGrupo(texto, convites.map((c) => c.resumo));
+  if (!r?.problema || !r.resumo) return;
+  await ac.oferecerChamadoDoGrupo(tel, nomeWhatsapp, { resumo: r.resumo, prioridade: ['urgente', 'alta'].includes(r.prioridade) ? r.prioridade : 'normal', texto: String(texto).slice(0, 800), grupoMsgId, convites }, pendente);
+}
+
 // O assistente não responde no grupo. Se um morador cadastrado relatar um problema do prédio,
 // ele recebe uma mensagem no privado oferecendo abrir o chamado (no máximo uma vez a cada 24h).
 async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
@@ -867,15 +895,7 @@ async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
   const abertos = ok(await db.from('chamados').select('titulo').eq('morador_id', morador.id).in('status', ['aberto', 'em_andamento']).limit(10)).map((c) => c.titulo);
   const jaTratados = [...new Set([...convites, ...abertos])];
 
-  let r;
-  try {
-    const bruto = await completar(
-      `Você lê mensagens do grupo de WhatsApp de um condomínio. Diga se a mensagem relata um problema concreto nas áreas comuns ou na estrutura do prédio que a equipe deveria resolver (algo quebrado, vazamento, sujeira, falta de luz/água, portão, elevador, segurança). Conversas, piadas, avisos, vendas e opiniões não contam.${jaTratados.length ? ` Este morador já foi atendido hoje sobre: ${jaTratados.join('; ')}. Se a mensagem for sobre um desses mesmos problemas, responda problema=false.` : ''} Responda só JSON: {"problema": true|false, "resumo": "até 8 palavras, ex.: o portão da garagem travado"}`,
-      String(texto).slice(0, 800),
-      { maxTokens: 60, temperatura: 0 },
-    );
-    r = JSON.parse(bruto.replace(/```json|```/g, '').trim());
-  } catch (e) { console.error('[grupo] classificação', e.message); return; }
+  const r = await classificarProblemaDoGrupo(texto, jaTratados);
   if (!r?.problema || !r.resumo) return;
 
   await db.from('moradores').update({ abordado_grupo_em: new Date().toISOString() }).eq('id', morador.id);
@@ -883,4 +903,4 @@ async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
     [`🔧 Abrir chamado|abrir_chamado_grupo${grupoMsgId ? `:${grupoMsgId}` : ''}`, 'Não precisa|nao_precisa'], { planoB: 'É só responder aqui.', moradorId: morador.id });
 }
 
-module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta } };
+module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, avaliarMensagemDeQuemNaoTemCadastro, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta } };

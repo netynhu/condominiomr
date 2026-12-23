@@ -5,7 +5,7 @@ const { db, dbGlobal, ok, getConfig, listarCondominios, gruposDoPredio } = requi
 const { noCondominio } = require('./contexto');
 const uazapi = require('./orkesio');
 const sv = require('./servicos');
-const { variantesTelefone, primeiroNome } = require('./util');
+const { variantesTelefone, primeiroNome, formatarTelefone } = require('./util');
 
 const PEDIU_CADASTRO = /cadastr|me registrar|quero entrar no assistente/i;
 const DIA = 24 * 3600000;
@@ -108,6 +108,33 @@ async function mostrarResumo(tel, d) {
   return botoes(tel, texto, ['✅ Está certo|cad_confirmar', '✏️ Corrigir|cad_corrigir'], 'Responda "sim" para confirmar ou "corrigir" para começar de novo.');
 }
 
+// ---------- Problema relatado no grupo por quem ainda não tem cadastro ----------
+// Roda dentro do condomínio do grupo. Oferece abrir o chamado; depois de aberto, pede o cadastro.
+async function oferecerChamadoDoGrupo(tel, nomeWhatsapp, info, pendente) {
+  const cfg = await getConfig();
+  const convites = [...(info.convites || []), { resumo: info.resumo, em: new Date().toISOString() }];
+  await salvarPendente(tel, nomeWhatsapp, `[grupo] ${info.texto}`, {
+    etapa: 'chamado_oferta', inicio: new Date().toISOString(), convites,
+    chamado: { resumo: info.resumo, prioridade: info.prioridade, texto: info.texto, grupo_msg_id: info.grupoMsgId || null },
+  }, pendente);
+  await botoes(tel,
+    `Oi${nomeWhatsapp ? `, ${primeiroNome(nomeWhatsapp)}` : ''}! Sou o ${cfg.nome_assistente} do ${cfg.nome_predio}. Vi sua mensagem no grupo sobre ${info.resumo}. Quer que eu abra um chamado para a equipe resolver? Se quiser, pode mandar mais detalhes ou uma foto.`,
+    ['🔧 Abrir chamado|cad_chamado_sim', 'Não precisa|cad_chamado_nao'], 'Responda "sim" para abrir o chamado ou "não".');
+}
+
+async function abrirChamadoDoGrupo(tel, nomeWhatsapp, d, detalhe, pendente) {
+  const cfg = await getConfig();
+  const c = d.chamado || {};
+  const quem = `${nomeWhatsapp || 'Pessoa do grupo'} (pelo grupo, ainda sem cadastro · ${formatarTelefone(tel)})`;
+  const descricao = [`No grupo: "${c.texto || ''}"`, detalhe && `Detalhes no privado: ${detalhe}`].filter(Boolean).join('\n');
+  const titulo = String(c.resumo || 'Problema relatado no grupo').replace(/^\p{Ll}/u, (l) => l.toUpperCase());
+  const ch = await sv.abrirChamado({ morador: null, titulo, descricao, local: 'Área comum', prioridade: c.prioridade || 'normal', usuarioNome: quem });
+  await sv.enviar(tel, `Pronto! Abri o chamado nº ${ch.id} sobre ${c.resumo || 'o problema'}, e a equipe já foi avisada. ✅`);
+  // Agora o cadastro: sem ele a pessoa não acompanha o chamado nem fala com o assistente
+  await salvarPendente(tel, nomeWhatsapp, detalhe || '[[cad_chamado_sim]]', { etapa: 'consentimento', inicio: new Date().toISOString(), convites: d.convites || [], chamado_id: ch.id }, pendente || { telefone: tel });
+  await perguntarConsentimento(tel, cfg, `Para eu te avisar aqui do andamento e você poder falar comigo sempre que precisar, falta só o seu cadastro. `);
+}
+
 // ---------- Entrada: de qual condomínio é o cadastro ----------
 // Vários condomínios podem usar o mesmo número. O pedido de cadastro vale para o condomínio
 // em cujo grupo a pessoa está. Retorna true se tratou a mensagem.
@@ -185,9 +212,22 @@ async function fluxo(tel, nomeWhatsapp, texto, pendente) {
   }
 
   switch (d.etapa) {
+    case 'chamado_oferta': {
+      if (botao === 'cad_chamado_nao' || /^(n[ãa]o|n[ãa]o precisa|deixa|j[áa] resolveu|resolvido)\b/i.test(limpo)) {
+        // Guarda os convites (para não oferecer o mesmo assunto de novo hoje) e encerra
+        await salvar({ convites: d.convites || [] });
+        await sv.enviar(tel, 'Tudo bem! Se precisar, é só me chamar aqui. Para falar comigo e acompanhar os chamados, faça o seu cadastro mandando "Quero me cadastrar".');
+        return true;
+      }
+      const detalhe = botao === 'cad_chamado_sim' || /^(sim|s|pode|quero|abre|abrir|ok|isso|por favor)[\s.!]*$/i.test(limpo) ? '' : limpo.slice(0, 600);
+      await abrirChamadoDoGrupo(tel, nomeWhatsapp || pendente?.nome_whatsapp, d, detalhe, pendente);
+      return true;
+    }
     case 'consentimento': {
       if (botao === 'cad_nao' || /^(n[ãa]o|agora n[ãa]o)\s*[.!]?$/i.test(limpo)) {
-        await db.from('contatos_pendentes').delete().eq('telefone', pendente.telefone);
+        // Quem veio de um convite do grupo: guarda os convites (o mesmo assunto não é oferecido de novo hoje)
+        if (d.convites?.length) await salvar({ convites: d.convites });
+        else await db.from('contatos_pendentes').delete().eq('telefone', pendente.telefone);
         await sv.enviar(tel, 'Tudo bem! Quando quiser se cadastrar, é só mandar "Quero me cadastrar".');
         return true;
       }
@@ -285,6 +325,8 @@ async function concluir(tel, d, cfg, pendente) {
     return;
   }
   await db.from('contatos_pendentes').delete().eq('telefone', pendente.telefone);
+  // Chamado aberto pelo grupo antes do cadastro: passa a ser desta pessoa (ela recebe o andamento)
+  if (d.chamado_id) await db.from('chamados').update({ morador_id: r.data.id }).eq('id', d.chamado_id);
   const bloqueiaReclamacao = cfg.autocadastro_reclamacao_conferido !== '0';
   await sv.enviar(tel,
     `Pronto, ${primeiroNome(d.nome)}! Seu cadastro está feito. ✅\n\nA partir de agora você pode falar comigo por aqui, a qualquer hora:\n• abrir chamado de manutenção (pode mandar foto ou áudio)\n• tirar dúvidas sobre as regras do prédio\n• receber os avisos da administração\n\nA administração vai conferir os seus dados nos próximos dias.${bloqueiaReclamacao ? ' Depois dessa conferência, você também poderá registrar reclamações.' : ''}`,
@@ -319,4 +361,4 @@ async function retomar(tel) {
 
 const ETAPAS = { consentimento: 'Aceitar os termos', nome: 'Nome', apto: 'Apartamento', tipo: 'Vínculo', vaga: 'Vaga', confirmar: 'Confirmar os dados' };
 
-module.exports = { atender, retomar, ETAPAS, lerUnidadesValidas, lerApartamento };
+module.exports = { atender, retomar, lerPendente, oferecerChamadoDoGrupo, ETAPAS, lerUnidadesValidas, lerApartamento };
