@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { db, ok, contar } = require('../db');
+const { db, ok, contar, getConfig } = require('../db');
 const sv = require('../servicos');
 const { localParaISO } = require('../util');
 const { a, exigir, avisar } = require('./comum');
@@ -121,7 +121,10 @@ router.get('/avisos', exigir('admin'), a(async (req, res) => {
     av.erros = await contar('fila_envio', (q) => q.eq('aviso_id', av.id).eq('status', 'erro'));
   }
   const blocos = [...new Set(ok(await db.from('unidades').select('bloco')).map((u) => u.bloco).filter(Boolean))].sort();
-  res.render('avisos', { titulo: 'Avisos', lista, blocos });
+  const cfgAv = await getConfig();
+  const grupos = require('../db').gruposDoPredio(cfgAv);
+  for (const av of lista) av.destinos = sv.gruposDoAviso(av, cfgAv).map((g) => g.nome);
+  res.render('avisos', { titulo: 'Avisos', lista, blocos, grupos });
 }));
 
 router.post('/avisos', exigir('admin'), a(async (req, res) => {
@@ -138,7 +141,12 @@ router.post('/avisos', exigir('admin'), a(async (req, res) => {
     imagem = await salvarFoto(arq.buffer, arq.mime, 'avisos');
   }
   if (!titulo || (!texto && !imagem)) { avisar(req, 'Preencha o título e o texto (ou envie uma imagem).', 'erro'); return res.redirect('/avisos'); }
-  const dados = { titulo, texto, canal, publico: 'todos', criado_por: req.session.usuario.nome };
+  // Em quais grupos do prédio postar (com um grupo só, é ele)
+  const doPredio = require('../db').gruposDoPredio(await getConfig());
+  const marcados = [].concat(req.body.grupos || []).map(String);
+  const destinos = doPredio.length === 1 ? doPredio : doPredio.filter((g) => marcados.includes(g.jid));
+  if (!destinos.length) { avisar(req, doPredio.length ? 'Marque em qual grupo postar o aviso.' : 'Escolha o grupo dos moradores em WhatsApp > Grupos antes de postar avisos.', 'erro'); return res.redirect('/avisos'); }
+  const dados = { titulo, texto, canal, publico: `grupos:${destinos.map((g) => g.jid).join(',')}`, criado_por: req.session.usuario.nome };
   if (imagem) dados.imagem = imagem;
   const av = ok(await db.from('avisos').insert(dados).select().single());
   if (acao === 'enviar') return enviarAviso(req, res, av);
@@ -155,9 +163,11 @@ router.post('/avisos/:id/enviar', exigir('admin'), a(async (req, res) => {
 async function enviarAviso(req, res, av) {
   // Rascunhos antigos marcados "no privado" também saem no grupo
   try {
-    await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
-    ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', publico: 'todos', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
-    avisar(req, av.imagem ? 'Aviso com imagem postado no grupo dos moradores.' : 'Aviso postado no grupo dos moradores.');
+    const destinos = sv.gruposDoAviso(av, await getConfig());
+    if (!destinos.length) throw new Error('o grupo escolhido não está mais configurado');
+    await sv.postarNoGrupo(av.titulo, av.texto, av.imagem, destinos);
+    ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', total: destinos.length, enviado_em: new Date().toISOString() }).eq('id', av.id));
+    avisar(req, `Aviso${av.imagem ? ' com imagem' : ''} postado em ${destinos.map((g) => `"${g.nome}"`).join(' e ')}.`);
   } catch (e) {
     avisar(req, `Não foi possível postar no grupo: ${e.message}. O aviso ficou salvo como rascunho.`, 'erro');
   }

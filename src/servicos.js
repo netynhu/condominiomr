@@ -271,18 +271,40 @@ async function mudarStatusChamado(id, status, observacao, usuarioNome, fotoConcl
 
 
 // Avisos oficiais no grupo dos moradores (o assistente não conversa no grupo, só posta)
-async function postarNoGrupo(titulo, texto, imagemId) {
+// Grupos onde um aviso vai: os escolhidos (publico "grupos:jid,jid") ou, nos avisos antigos, o principal
+function gruposDoAviso(av, cfg) {
+  const { gruposDoPredio } = require('./db');
+  const doPredio = gruposDoPredio(cfg);
+  if (String(av?.publico || '').startsWith('grupos:')) {
+    const jids = av.publico.slice(7).split(',').filter(Boolean);
+    return doPredio.filter((g) => jids.includes(g.jid));
+  }
+  return doPredio.filter((g) => g.principal);
+}
+
+// Acha os grupos do prédio pelos nomes ditos ("todos" vale todos). Devolve [] se não achou.
+function acharGrupos(cfg, nomes) {
+  const { gruposDoPredio } = require('./db');
+  const doPredio = gruposDoPredio(cfg);
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const pedidos = [].concat(nomes || []).map(norm).filter(Boolean);
+  if (pedidos.some((n) => /^(todos|todos os grupos|ambos|os dois|os tres)$/.test(n))) return doPredio;
+  return doPredio.filter((g) => pedidos.some((n) => norm(g.nome) === n || norm(g.nome).includes(n) || (n.length >= 4 && n.includes(norm(g.nome)))));
+}
+
+async function postarNoGrupo(titulo, texto, imagemId, grupos) {
   const cfg = await getConfig();
-  if (!cfg.grupo_jid) throw new Error('Escolha o grupo dos moradores na página do WhatsApp antes de postar avisos.');
+  const destinos = grupos && grupos.length ? grupos : gruposDoAviso(null, cfg);
+  if (!destinos.length) throw new Error('Escolha o grupo dos moradores na página do WhatsApp antes de postar avisos.');
   const limpo = String(texto || '').replaceAll('{nome}', '').replace(/^\s*Olá,?\s*!?\s*/i, '').trim();
   // Imagem sem texto: pediram para postar só a imagem, sem legenda nenhuma
   const msg = imagemId && !limpo ? '' : [titulo && `📢 *${titulo}*`, limpo, `_${cfg.nome_predio} · Administração_`].filter(Boolean).join('\n\n');
-  if (imagemId) {
+  const buffer = imagemId ? (await lerFoto(imagemId)).buffer : null;
+  for (const [i, g] of destinos.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 3000));
     // Aviso com imagem: a imagem vai com o título e o texto como legenda
-    const { buffer } = await lerFoto(imagemId);
-    await uazapi.enviarImagemNoGrupo(cfg.grupo_jid, buffer, msg);
-  } else {
-    await uazapi.enviarNoGrupo(cfg.grupo_jid, msg);
+    if (buffer) await uazapi.enviarImagemNoGrupo(g.jid, buffer, msg);
+    else await uazapi.enviarNoGrupo(g.jid, msg);
   }
   return msg;
 }
@@ -435,5 +457,5 @@ async function enfileirar(publico, texto, avisoId) {
 
 module.exports = {
   acharMorador, moradorEmTodos, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
-  registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, telefonesZeladores, ROTULO_STATUS,
+  registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, gruposDoAviso, acharGrupos, telefonesZeladores, ROTULO_STATUS,
 };

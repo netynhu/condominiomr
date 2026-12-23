@@ -122,6 +122,7 @@ const FERRAMENTAS = [
         texto: { type: 'string', description: 'Texto claro e educado, sem saudação inicial' },
         com_imagem: { type: 'boolean', description: 'true quando mandaram uma imagem (cartaz, comunicado) para ir junto no grupo, agora ou no rascunho anterior (ao ajustar, a imagem do rascunho é reaproveitada). ' },
         so_imagem: { type: 'boolean', description: 'true quando pedirem para postar SÓ a imagem, sem palavras: vai sem título, sem texto e sem assinatura. Título e texto podem ficar vazios.' },
+        grupos: { type: 'array', items: { type: 'string' }, description: 'Nomes dos grupos onde postar, como a pessoa disse, ou ["todos"]. Obrigatório quando o prédio tem mais de um grupo: se a pessoa não disse, a ferramenta devolve a pergunta para fazer.' },
       },
       required: [],
     },
@@ -317,9 +318,18 @@ async function executar(nome, args, ctx) {
       return { ok: r.ok, ja_estava_entregue: Boolean(r.jaFeito), erro: r.ok ? undefined : r.msg };
     }
     case 'preparar_aviso': {
-      // Avisos vão só para o grupo: envio em massa no privado arrisca o bloqueio do número
+      // Avisos vão só para grupo: envio em massa no privado arrisca o bloqueio do número
       const canal = 'grupo';
-      const publico = 'todos';
+      const cfgGrupos = await getConfig();
+      const doPredio = require('./db').gruposDoPredio(cfgGrupos);
+      if (!doPredio.length) return { ok: false, erro: 'Nenhum grupo configurado. Escolha o grupo dos moradores no painel, em WhatsApp > Grupos.' };
+      let destinos = doPredio.length === 1 ? doPredio : sv.acharGrupos(cfgGrupos, args.grupos);
+      if (!destinos.length) {
+        const nomes = doPredio.map((g) => g.nome);
+        return { ok: false, perguntar_grupo: true, pergunta: `Em qual grupo eu posto?\n\n(${nomes.join(', ')} ou Todos)`,
+          erro: `O prédio tem ${nomes.length} grupos. Pergunte em qual postar: ${nomes.join(', ')} ou todos. Não prepare antes da resposta.` };
+      }
+      const publico = `grupos:${destinos.map((g) => g.jid).join(',')}`;
       const soImagem = Boolean(args.so_imagem);
       const comImagem = Boolean(args.com_imagem || soImagem);
       let imagem = comImagem ? ctx.foto : null;
@@ -340,7 +350,8 @@ async function executar(nome, args, ctx) {
       const cfg = await getConfig();
       const previa = soImagem ? '(só a imagem, sem nenhum texto)' : `📢 *${av.titulo}*\n\n${av.texto}\n\n_${cfg.nome_predio} · Administração_`;
       ctx.avisoPreparado = av.id;
-      return { aviso_id: av.id, canal, com_imagem: Boolean(av.imagem), destino: `grupo ${cfg.grupo_nome || '(nenhum grupo configurado!)'}`, previa };
+      const nomesDestino = destinos.map((g) => `"${g.nome}"`);
+      return { aviso_id: av.id, canal, com_imagem: Boolean(av.imagem), destino: destinos.length > 1 ? `grupos ${nomesDestino.join(' e ')}` : `grupo ${nomesDestino[0]}`, previa };
     }
     case 'enviar_aviso_confirmado': {
       // Sem o número do aviso (o histórico da conversa não guarda): vale o último rascunho desta pessoa
@@ -351,9 +362,11 @@ async function executar(nome, args, ctx) {
           .gte('criado_em', new Date(Date.now() - 2 * 3600000).toISOString()).order('criado_em', { ascending: false }).limit(1))[0];
       if (!av || av.status !== 'rascunho') return { ok: false, erro: 'Aviso não encontrado ou já enviado.' };
       if (Date.now() - new Date(av.criado_em).getTime() > 2 * 3600000) return { ok: false, erro: 'Rascunho antigo. Prepare de novo.' };
-      await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
-      ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', publico: 'todos', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
-      return { ok: true, enviado: av.imagem ? 'postado no grupo com a imagem' : 'postado no grupo' };
+      const destinos = sv.gruposDoAviso(av, await getConfig());
+      if (!destinos.length) return { ok: false, erro: 'O grupo escolhido não está mais configurado. Prepare o aviso de novo.' };
+      await sv.postarNoGrupo(av.titulo, av.texto, av.imagem, destinos);
+      ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', total: destinos.length, enviado_em: new Date().toISOString() }).eq('id', av.id));
+      return { ok: true, enviado: `postado ${av.imagem ? 'com a imagem ' : ''}em ${destinos.map((g) => `"${g.nome}"`).join(' e ')}` };
     }
     case 'criar_evento': {
       const inicio = paraISO(args.inicio);
@@ -446,13 +459,13 @@ ${restrito ? `Pelo WhatsApp, ${admin.nome} só pode: ${admin.perfil === 'portari
 - ENCOMENDAS: "encomenda para 305 Julia" com foto = registrar_encomenda (apartamento 305, para Julia, com_foto=true se veio foto). Registre direto, sem pedir confirmação, e responda em uma linha: número da encomenda, apartamento e quantos moradores foram avisados. Se faltar o apartamento, pergunte só isso. Se vier só a foto sem apartamento, pergunte o apartamento.
 Hoje: ${hojeParaIA()}. Use isso para entender "amanhã", "terça", "dia 25" (sempre a próxima ocorrência a partir de hoje, no ano certo). Ao confirmar, escreva a data por extenso com o dia da semana.
 Condomínio em que você está trabalhando agora: ${cfg.nome_predio}.${(admin.condominios || []).length > 1 ? ` ${admin.nome} atende: ${admin.condominios.map((c) => c.nome).join(', ')}. Este pedido é do ${cfg.nome_predio} (o sistema já confirmou). Ao concluir uma ação, diga que foi no ${cfg.nome_predio}. Se no meio da conversa ele pedir algo de outro prédio, use trocar_condominio e peça para repetir o pedido citando o nome do prédio.` : ''}
-Grupo dos moradores configurado: ${cfg.grupo_nome || 'nenhum'}.
+Grupos deste prédio onde dá para postar avisos: ${require('./db').gruposDoPredio(cfg).map((g) => `${g.nome}${g.principal ? ' (principal)' : ''}`).join(', ') || 'nenhum'}.
 ${canal === 'painel' ? 'Você está na tela Assistente do painel (sistema logado): pode cadastrar moradores.' : 'Você está no WhatsApp. Cadastro de moradores NÃO é feito por aqui: se pedirem, explique que o cadastro é só no painel, na página Moradores ou na tela Assistente.'}
 
 COMO TRABALHAR
 - Respostas curtas, próprias de WhatsApp. Sem markdown pesado.
 - Execute os pedidos com as ferramentas. Se faltar algo essencial (data, horário), pergunte uma coisa só.
-- AVISOS: sempre use preparar_aviso, mostre a prévia exatamente como vai sair e pergunte "Posso enviar?". Se o síndico mandou uma imagem (aparece como "[o morador enviou uma foto...]") e quer postar no grupo, use com_imagem=true e diga na prévia que a imagem vai junto. Só chame enviar_aviso_confirmado depois de um sim claro para aquele aviso. Se o síndico pedir mudança, prepare um novo rascunho (se o anterior tinha imagem, use com_imagem=true de novo: a imagem é reaproveitada, não peça para mandar outra vez). Se pedirem só a imagem, sem palavras/sem texto (já na primeira mensagem, ex.: imagem com a legenda "só manda a imagem, não escreve nada", ou depois, no ajuste), use so_imagem=true e diga que vai só a imagem, sem texto nenhum. Quando confirmarem o envio, chame só enviar_aviso_confirmado (sem preparar de novo).
+- AVISOS: se o prédio tem mais de um grupo e a pessoa não disse onde postar, pergunte antes em qual grupo (ou todos) e passe a resposta em grupos. Sempre use preparar_aviso, mostre a prévia exatamente como vai sair e pergunte "Posso enviar?". Se o síndico mandou uma imagem (aparece como "[o morador enviou uma foto...]") e quer postar no grupo, use com_imagem=true e diga na prévia que a imagem vai junto. Só chame enviar_aviso_confirmado depois de um sim claro para aquele aviso. Se o síndico pedir mudança, prepare um novo rascunho (se o anterior tinha imagem, use com_imagem=true de novo: a imagem é reaproveitada, não peça para mandar outra vez). Se pedirem só a imagem, sem palavras/sem texto (já na primeira mensagem, ex.: imagem com a legenda "só manda a imagem, não escreve nada", ou depois, no ajuste), use so_imagem=true e diga que vai só a imagem, sem texto nenhum. Quando confirmarem o envio, chame só enviar_aviso_confirmado (sem preparar de novo).
 - Pedido de "aviso de manutenção/obra/reunião numa data": crie o evento na agenda (criar_evento) E prepare o aviso para o grupo, mostrando a prévia.
 - Ao atualizar chamado, confirme o número e o novo status.
 - Reclamações: nunca tente descobrir quem reclamou.
@@ -528,8 +541,8 @@ async function atenderAdminWhatsApp(admin, tel, texto, midia = {}) {
   // "Só a imagem" (botão, legenda ou pedido escrito): prepara o rascunho direto, sem passar pela IA
   if ((imagem && soImagem(legenda)) || (fazAviso && new RegExp(`${BOTAO_IMAGEM.so.replace('.', '\\.')}\\s*$`).test(texto))) {
     const r = await executar('preparar_aviso', { so_imagem: true }, ctx);
-    resposta = r.erro
-      ? `Não achei a imagem: ${r.erro}`
+    resposta = r.perguntar_grupo ? `Vai só a imagem. ${r.pergunta}`
+      : r.erro ? `Não achei a imagem: ${r.erro}`
       : `Prévia: vai *só a imagem*, sem texto nenhum, no ${r.destino}.\n\nPosso enviar?`;
   } else if (imagem && !/encomenda|pacote|correio|sedex|entrega|mercado ?livre|amazon|shopee/i.test(legenda)) {
     // Imagem sem um pedido claro: pergunta com botões o que fazer com ela

@@ -18,7 +18,14 @@
         <p class="small muted">Ex.: o cartaz da festa junina ou o comunicado da administradora. A imagem vai no grupo com o título e o texto como legenda.</p>
       </div>
       <input type="hidden" name="canal" value="grupo">
-      <p class="small muted">O aviso é postado no grupo dos moradores<%= cfg.grupo_nome ? ` (${cfg.grupo_nome})` : '' %>. Avisos não vão no privado de cada morador, para não arriscar o bloqueio do número.</p>
+      <% if (grupos.length > 1) { %>
+        <div class="campos" style="gap:6px">
+          <span class="small" style="font-weight:600">Postar em</span>
+          <% for (const g of grupos) { %><label class="check"><input type="checkbox" name="grupos" value="<%= g.jid %>" class="grupo-aviso"<%= g.principal ? ' checked' : '' %>> <%= g.nome %><%= g.principal ? ' (principal)' : '' %></label><% } %>
+          <label class="check"><input type="checkbox" id="todos-grupos"> Todos os grupos</label>
+        </div>
+      <% } %>
+      <p class="small muted"><%= grupos.length > 1 ? 'Marque um ou mais grupos.' : `O aviso é postado no grupo dos moradores${cfg.grupo_nome ? ` (${cfg.grupo_nome})` : ''}.` %> Avisos não vão no privado de cada morador, para não arriscar o bloqueio do número.</p>
       <div class="acoes">
         <button class="btn" type="submit" name="acao" value="enviar" data-c="1">Enviar agora</button>
         <button class="btn sec" type="submit" name="acao" value="rascunho">Salvar rascunho</button>
@@ -32,7 +39,7 @@
         <% for (const av of lista) { %>
           <div class="item">
             <div><b><%= av.titulo %></b> <span class="tag <%= av.status %>"><%= rot[av.status] %></span>
-              <div class="small muted"><%= av.imagem ? '🖼️ ' : '' %><%= av.canal === 'grupo' ? 'No grupo' : 'No privado · ' + (av.publico === 'todos' ? 'todos' : 'bloco ' + av.publico.slice(6)) %> ·<%= u.dataHora(av.criado_em) %> · <%= av.criado_por || '' %></div>
+              <div class="small muted"><%= av.imagem ? '🖼️ ' : '' %><%= av.canal === 'grupo' ? (av.destinos.length ? 'Em ' + av.destinos.join(', ') : 'No grupo') : 'No privado · ' + (av.publico === 'todos' ? 'todos' : 'bloco ' + av.publico.slice(6)) %> ·<%= u.dataHora(av.criado_em) %> · <%= av.criado_por || '' %></div>
               <% if (av.status !== 'rascunho' && av.canal !== 'grupo') { %><div class="small"><%= av.enviados %> de <%= av.total %> entregues ao WhatsApp<%= av.erros ? `, ${av.erros} com erro` : '' %></div><% } %>
             </div>
             <% if (av.status === 'rascunho') { %>
@@ -58,12 +65,19 @@
   </div>
 </div>
 <script>
+const todosGrupos = document.getElementById('todos-grupos');
+if (todosGrupos) {
+  todosGrupos.addEventListener('change', () => document.querySelectorAll('.grupo-aviso').forEach((c) => { c.checked = todosGrupos.checked; }));
+  document.querySelectorAll('.grupo-aviso').forEach((c) => c.addEventListener('change', () => { todosGrupos.checked = [...document.querySelectorAll('.grupo-aviso')].every((x) => x.checked); }));
+}
 document.getElementById('form-aviso').addEventListener('submit', (e) => {
   const form = e.target;
   if (!e.submitter || !e.submitter.dataset.c || form.dataset.confirmado === '1') return;
   e.preventDefault();
   const sub = e.submitter;
-  dialogo.confirmar('Postar este aviso agora no grupo dos moradores?', { ok: 'Postar no grupo' })
+  const marcados = [...document.querySelectorAll('.grupo-aviso:checked')].map((c) => c.parentElement.textContent.trim());
+  if (document.querySelector('.grupo-aviso') && !marcados.length) { dialogo.confirmar('Marque pelo menos um grupo.', { ok: 'Entendi' }); return; }
+  dialogo.confirmar(marcados.length ? `Postar este aviso agora em: ${marcados.join(', ')}?` : 'Postar este aviso agora no grupo dos moradores?', { ok: 'Postar' })
     .then((ok) => { if (ok) { form.dataset.confirmado = '1'; form.requestSubmit(sub); } });
 });
 document.getElementById('btn-ia').addEventListener('click', (e) => ocupado(e.target, async () => {
