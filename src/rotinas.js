@@ -72,8 +72,8 @@ async function lembrarEventos() {
     if (ev.criado_em && new Date(ev.criado_em).getTime() > new Date(ev.inicio).getTime() - 24 * 3600000) continue;
     const titulo = `Lembrete: ${ev.publico.startsWith('bloco:') ? `Bloco ${ev.publico.slice(6)} · ` : ''}${ev.titulo}`;
     const texto = `🗓️ ${dataExtenso(ev.inicio)}${ev.local ? `\n📍 ${ev.local}` : ''}${ev.descricao ? `\n\n${ev.descricao}` : ''}`;
-    // Lembrete vai para o grupo (uma mensagem só). Sem grupo configurado, cai na fila do privado.
-    try { await sv.postarNoGrupo(titulo, texto); } catch { await sv.enfileirar(ev.publico, `${titulo}\n${texto}`, null); }
+    // Lembrete vai só para o grupo (uma mensagem só). Nunca em massa no privado: arrisca o bloqueio do número.
+    try { await sv.postarNoGrupo(titulo, texto); } catch (e) { console.error('[lembrete]', ev.titulo, e.message); }
   }
 }
 

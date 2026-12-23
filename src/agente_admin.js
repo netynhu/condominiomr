@@ -114,15 +114,13 @@ const paraISO = (s) => (!s ? null : /[zZ]|[+-]\d\d:\d\d$/.test(s) ? new Date(s).
 const FERRAMENTAS = [
   {
     name: 'preparar_aviso',
-    description: 'Cria o RASCUNHO de um aviso para os moradores e devolve a prévia. Não envia nada. Depois mostre a prévia ao síndico e pergunte se pode enviar.',
+    description: 'Cria o RASCUNHO de um aviso para os moradores e devolve a prévia. Não envia nada. Depois mostre a prévia ao síndico e pergunte se pode enviar. O aviso vai SEMPRE para o grupo dos moradores: se pedirem para mandar no privado de cada morador, explique que avisos só são postados no grupo, para não arriscar o bloqueio do número.',
     parameters: {
       type: 'object',
       properties: {
         titulo: { type: 'string', description: 'Curto, ex.: "Manutenção do elevador"' },
         texto: { type: 'string', description: 'Texto claro e educado, sem saudação inicial' },
-        canal: { type: 'string', enum: ['grupo', 'privado'], description: 'grupo (padrão) ou privado de cada morador' },
-        bloco: { type: 'string', description: 'Só para canal privado: limitar a um bloco' },
-        com_imagem: { type: 'boolean', description: 'true quando mandaram uma imagem (cartaz, comunicado) para ir junto no grupo, agora ou no rascunho anterior (ao ajustar, a imagem do rascunho é reaproveitada). Só funciona no canal grupo.' },
+        com_imagem: { type: 'boolean', description: 'true quando mandaram uma imagem (cartaz, comunicado) para ir junto no grupo, agora ou no rascunho anterior (ao ajustar, a imagem do rascunho é reaproveitada). ' },
         so_imagem: { type: 'boolean', description: 'true quando pedirem para postar SÓ a imagem, sem palavras: vai sem título, sem texto e sem assinatura. Título e texto podem ficar vazios.' },
       },
       required: [],
@@ -319,8 +317,9 @@ async function executar(nome, args, ctx) {
       return { ok: r.ok, ja_estava_entregue: Boolean(r.jaFeito), erro: r.ok ? undefined : r.msg };
     }
     case 'preparar_aviso': {
-      const canal = args.canal === 'privado' ? 'privado' : 'grupo';
-      const publico = canal === 'privado' && args.bloco ? `bloco:${String(args.bloco).trim().toUpperCase()}` : 'todos';
+      // Avisos vão só para o grupo: envio em massa no privado arrisca o bloqueio do número
+      const canal = 'grupo';
+      const publico = 'todos';
       const soImagem = Boolean(args.so_imagem);
       const comImagem = Boolean(args.com_imagem || soImagem);
       let imagem = comImagem ? ctx.foto : null;
@@ -331,7 +330,6 @@ async function executar(nome, args, ctx) {
         imagem = anterior?.imagem || null;
       }
       if (comImagem && !imagem) return { ok: false, erro: 'Não recebi a imagem. Peça para mandar a imagem de novo, junto com o pedido.' };
-      if (comImagem && canal !== 'grupo') return { ok: false, erro: 'Aviso com imagem só pode ir para o grupo.' };
       if (!soImagem && (!String(args.titulo || '').trim() || !String(args.texto || '').trim())) return { ok: false, erro: 'Falta o título ou o texto do aviso.' };
       // Só a imagem: vai sem legenda nenhuma (o título fica só para o histórico do painel)
       const dados = soImagem
@@ -340,12 +338,9 @@ async function executar(nome, args, ctx) {
       if (imagem) { dados.imagem = imagem; if (imagem === ctx.foto) ctx.limparMidia?.(); }
       const av = ok(await db.from('avisos').insert(dados).select().single());
       const cfg = await getConfig();
-      const previa = soImagem ? '(só a imagem, sem nenhum texto)'
-        : canal === 'grupo'
-          ? `📢 *${av.titulo}*\n\n${av.texto}\n\n_${cfg.nome_predio} · Administração_`
-          : `Olá, (nome)!\n\n${av.titulo}\n\n${av.texto}`;
+      const previa = soImagem ? '(só a imagem, sem nenhum texto)' : `📢 *${av.titulo}*\n\n${av.texto}\n\n_${cfg.nome_predio} · Administração_`;
       ctx.avisoPreparado = av.id;
-      return { aviso_id: av.id, canal, com_imagem: Boolean(av.imagem), destino: canal === 'grupo' ? `grupo ${cfg.grupo_nome || '(nenhum grupo configurado!)'}` : (publico === 'todos' ? 'privado de todos os moradores' : `privado do bloco ${publico.slice(6)}`), previa };
+      return { aviso_id: av.id, canal, com_imagem: Boolean(av.imagem), destino: `grupo ${cfg.grupo_nome || '(nenhum grupo configurado!)'}`, previa };
     }
     case 'enviar_aviso_confirmado': {
       // Sem o número do aviso (o histórico da conversa não guarda): vale o último rascunho desta pessoa
@@ -356,14 +351,9 @@ async function executar(nome, args, ctx) {
           .gte('criado_em', new Date(Date.now() - 2 * 3600000).toISOString()).order('criado_em', { ascending: false }).limit(1))[0];
       if (!av || av.status !== 'rascunho') return { ok: false, erro: 'Aviso não encontrado ou já enviado.' };
       if (Date.now() - new Date(av.criado_em).getTime() > 2 * 3600000) return { ok: false, erro: 'Rascunho antigo. Prepare de novo.' };
-      if (av.canal === 'grupo') {
-        await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
-        ok(await db.from('avisos').update({ status: 'enviado', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
-        return { ok: true, enviado: av.imagem ? 'postado no grupo com a imagem' : 'postado no grupo' };
-      }
-      const total = await sv.enfileirar(av.publico, `${av.titulo}\n\n${av.texto}`, av.id);
-      ok(await db.from('avisos').update({ status: total ? 'enviando' : 'enviado', total }).eq('id', av.id));
-      return { ok: true, enviado: `na fila para ${total} moradores (sai aos poucos)` };
+      await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
+      ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', publico: 'todos', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
+      return { ok: true, enviado: av.imagem ? 'postado no grupo com a imagem' : 'postado no grupo' };
     }
     case 'criar_evento': {
       const inicio = paraISO(args.inicio);

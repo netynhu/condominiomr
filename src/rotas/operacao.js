@@ -125,20 +125,20 @@ router.get('/avisos', exigir('admin'), a(async (req, res) => {
 }));
 
 router.post('/avisos', exigir('admin'), a(async (req, res) => {
-  const { titulo, publico, acao } = req.body;
+  const { titulo, acao } = req.body;
   const texto = String(req.body.texto || '').trim();
-  const canal = req.body.canal === 'privado' ? 'privado' : 'grupo';
+  // Avisos vão só para o grupo: envio em massa no privado arrisca o bloqueio do número
+  const canal = 'grupo';
   // Imagem opcional (vem comprimida do navegador, em base64). Só vai no grupo.
   let imagem = null;
   if (req.body.imagem) {
     const { dataUrlParaBuffer, salvarFoto } = require('../fotos');
     const arq = dataUrlParaBuffer(req.body.imagem);
     if (!arq) { avisar(req, 'Não consegui ler a imagem. Tente outra.', 'erro'); return res.redirect('/avisos'); }
-    if (canal === 'privado') { avisar(req, 'Aviso com imagem só pode ser postado no grupo.', 'erro'); return res.redirect('/avisos'); }
     imagem = await salvarFoto(arq.buffer, arq.mime, 'avisos');
   }
   if (!titulo || (!texto && !imagem)) { avisar(req, 'Preencha o título e o texto (ou envie uma imagem).', 'erro'); return res.redirect('/avisos'); }
-  const dados = { titulo, texto, canal, publico: canal === 'grupo' ? 'todos' : (publico || 'todos'), criado_por: req.session.usuario.nome };
+  const dados = { titulo, texto, canal, publico: 'todos', criado_por: req.session.usuario.nome };
   if (imagem) dados.imagem = imagem;
   const av = ok(await db.from('avisos').insert(dados).select().single());
   if (acao === 'enviar') return enviarAviso(req, res, av);
@@ -153,20 +153,15 @@ router.post('/avisos/:id/enviar', exigir('admin'), a(async (req, res) => {
 }));
 
 async function enviarAviso(req, res, av) {
-  if (av.canal === 'grupo') {
-    try {
-      await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
-      ok(await db.from('avisos').update({ status: 'enviado', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
-      avisar(req, av.imagem ? 'Aviso com imagem postado no grupo dos moradores.' : 'Aviso postado no grupo dos moradores.');
-    } catch (e) {
-      avisar(req, `Não foi possível postar no grupo: ${e.message}. O aviso ficou salvo como rascunho.`, 'erro');
-    }
-    return res.redirect('/avisos');
+  // Rascunhos antigos marcados "no privado" também saem no grupo
+  try {
+    await sv.postarNoGrupo(av.titulo, av.texto, av.imagem);
+    ok(await db.from('avisos').update({ status: 'enviado', canal: 'grupo', publico: 'todos', total: 1, enviado_em: new Date().toISOString() }).eq('id', av.id));
+    avisar(req, av.imagem ? 'Aviso com imagem postado no grupo dos moradores.' : 'Aviso postado no grupo dos moradores.');
+  } catch (e) {
+    avisar(req, `Não foi possível postar no grupo: ${e.message}. O aviso ficou salvo como rascunho.`, 'erro');
   }
-  const total = await sv.enfileirar(av.publico, `${av.titulo}\n\n${av.texto}`, av.id);
-  ok(await db.from('avisos').update({ status: total ? 'enviando' : 'enviado', total }).eq('id', av.id));
-  avisar(req, total ? `Aviso na fila para ${total} moradores. As mensagens saem aos poucos, no horário permitido.` : 'Nenhum morador para este público.', total ? 'ok' : 'erro');
-  res.redirect('/avisos');
+  return res.redirect('/avisos');
 }
 
 router.post('/avisos/:id/excluir', exigir('admin'), a(async (req, res) => {
