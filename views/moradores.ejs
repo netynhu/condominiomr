@@ -103,6 +103,7 @@
       <h2>Cadastrar morador</h2>
       <label>Nome<input name="nome" id="novo-nome" value="<%= novo.nome %>" required></label>
       <label>WhatsApp com DDD<input name="telefone" id="novo-telefone" value="<%= novo.telefone ? u.formatarTelefone(novo.telefone) : '' %>" inputmode="tel" required placeholder="(11) 99999-8888"></label>
+      <label>Outros números da pessoa (opcional, até 2)<input name="outros_telefones" id="novo-outros" inputmode="tel" placeholder="(11) 98888-7777 / (11) 97777-6666"></label>
       <div class="linha-campos">
         <label>Bloco<input name="bloco" id="novo-bloco" placeholder="A"></label>
         <label>Apartamento<input name="numero" id="novo-numero" required placeholder="304"></label>
@@ -120,8 +121,8 @@
     <details class="card">
       <summary>Importar lista de moradores</summary>
       <form class="campos" method="post" action="/moradores/importar">
-        <p class="small muted">Uma linha por morador, separando com ponto e vírgula: <code>nome; telefone; bloco; apartamento; e-mail; vaga</code>. Pode colar direto de uma planilha. E-mail e vaga são opcionais. Telefones já cadastrados são atualizados.</p>
-        <textarea name="lista" id="lista" placeholder="Carla Mendes; 11999998888; B; 304; carla@email.com; 12"></textarea>
+        <p class="small muted">Uma linha por morador, separando com ponto e vírgula: <code>nome; telefone; bloco; apartamento; e-mail; vaga</code>. Pode colar direto de uma planilha. Até 3 telefones por pessoa, separados por <code>/</code>: o sistema confere qual tem WhatsApp e deixa esse como principal. E-mail e vaga são opcionais. Quem já está cadastrado não é alterado.</p>
+        <textarea name="lista" id="lista" placeholder="Carla Mendes; 11999998888 / 11988887777; B; 304; carla@email.com; 12"></textarea>
         <label class="check"><input type="checkbox" name="boas_vindas" id="importar-boas-vindas"> Enviar boas-vindas para todos os importados (saem aos poucos, pela fila)</label>
         <button class="btn sec" type="submit">Importar</button>
       </form>

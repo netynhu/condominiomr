@@ -10,7 +10,12 @@ async function acharMorador(telefone) {
   const vars = variantesTelefone(telefone);
   if (!vars[0]) return null;
   const linhas = ok(await db.from('moradores').select('*, unidade:unidades(*)').in('telefone', vars).limit(1));
-  return linhas[0] || null;
+  if (linhas[0]) return linhas[0];
+  // Um dos outros números da pessoa: a conversa segue no número de onde ela escreveu
+  const r = await db.from('moradores').select('*, unidade:unidades(*)').overlaps('telefones_extras', vars).limit(1);
+  if (r.error || !r.data[0]) return null;
+  const m = r.data[0];
+  return { ...m, telefone_principal: m.telefone, telefone: (m.telefones_extras || []).find((t) => vars.includes(t)) || vars[0] };
 }
 
 // O mesmo telefone em todos os condomínios (para saber de qual prédio é quem escreveu)
@@ -19,10 +24,27 @@ async function moradorEmTodos(telefone) {
   if (!vars[0]) return [];
   // Consultas separadas (sem depender das ligações entre tabelas no cache da API do banco)
   const linhas = ok(await dbGlobal.from('moradores').select('id, nome, condominio_id, ativo, conversa_em').in('telefone', vars));
+  const extras = await dbGlobal.from('moradores').select('id, nome, condominio_id, ativo, conversa_em').overlaps('telefones_extras', vars);
+  if (!extras.error) for (const m of extras.data) if (!linhas.some((l) => l.id === m.id)) linhas.push(m);
   if (!linhas.length) return [];
   const conds = ok(await dbGlobal.from('condominios').select('id, nome, ativo').in('id', [...new Set(linhas.map((m) => m.condominio_id))]));
   return linhas.map((m) => ({ ...m, condominio: conds.find((c) => c.id === m.condominio_id) || null }))
     .filter((m) => m.condominio && m.condominio.ativo !== false);
+}
+
+// Até 3 números de uma pessoa: o principal é o primeiro que tem WhatsApp (com o nono dígito corrigido).
+// Sem conexão para conferir, mantém a ordem informada. Devolve { principal, extras, semWhatsapp }.
+async function escolherPrincipal(numeros, verificados) {
+  const lista = [...new Set(numeros.map(normalizarTelefone).filter((t) => t.length >= 12))].slice(0, 3);
+  if (!lista.length) return { principal: '', extras: [], semWhatsapp: [] };
+  let v = verificados;
+  if (!v) { try { v = await uazapi.verificarNumeros(lista); } catch (e) { console.error('[números]', e.message); v = null; } }
+  if (!v) return { principal: lista[0], extras: lista.slice(1), semWhatsapp: [] };
+  const comZap = lista.filter((t) => v[t]);
+  const semWhatsapp = lista.filter((t) => t in v && !v[t]);
+  const principal = comZap.length ? v[comZap[0]] : lista[0];
+  const extras = lista.filter((t) => t !== comZap[0] && t !== principal);
+  return { principal, extras: extras.slice(0, 2), semWhatsapp };
 }
 
 // Condomínios que a pessoa da equipe atende ("dono" da plataforma vê todos)
@@ -456,6 +478,6 @@ async function enfileirar(publico, texto, avisoId) {
 }
 
 module.exports = {
-  acharMorador, moradorEmTodos, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
+  acharMorador, moradorEmTodos, escolherPrincipal, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
   registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, gruposDoAviso, acharGrupos, telefonesZeladores, ROTULO_STATUS,
 };

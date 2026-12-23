@@ -9,7 +9,17 @@ const { a, exigir, avisar } = require('./comum');
 
 const admin = exigir('admin');
 
-const { unidadeId } = require('../servicos');
+const { unidadeId, escolherPrincipal } = require('../servicos');
+
+// Números informados num campo ("11 99999-8888 / 11 98888-7777") ou em vários campos
+const numerosDe = (...campos) => campos.flatMap((c) => String(c || '').split(/[|/,;]| e /)).map((t) => t.trim()).filter(Boolean);
+const semColunaExtras = (e) => /telefones_extras/.test(e?.message || '');
+function avisoNumeros(r, informados) {
+  const partes = [];
+  if (informados[0] && normalizarTelefone(informados[0]) !== r.principal) partes.push(`O número principal passou a ser ${r.principal}, que é o que tem WhatsApp.`);
+  if (r.semWhatsapp.length) partes.push(`Sem WhatsApp: ${r.semWhatsapp.join(', ')}.`);
+  return partes.length ? ' ' + partes.join(' ') : '';
+}
 
 // ---------- Moradores ----------
 router.get('/moradores', admin, a(async (req, res) => {
@@ -81,17 +91,22 @@ router.post('/moradores/:id/conferir', admin, a(async (req, res) => {
 
 router.post('/moradores', admin, a(async (req, res) => {
   const b = req.body;
-  const telefone = normalizarTelefone(b.telefone);
+  const informados = numerosDe(b.telefone, b.outros_telefones);
+  const nums = await escolherPrincipal(informados);
+  const telefone = nums.principal;
   if (!b.nome || telefone.length < 12) { avisar(req, 'Informe nome e telefone com DDD.', 'erro'); return res.redirect('/moradores'); }
-  const r = await db.from('moradores').insert({
+  const dadosNovo = {
     nome: b.nome.trim(), telefone, email: b.email || null, tipo: b.tipo || 'morador', vaga: (b.vaga || '').trim() || null,
     unidade_id: await unidadeId(b.bloco, b.numero),
-  }).select('*, unidade:unidades(*)').single();
+  };
+  if (nums.extras.length) dadosNovo.telefones_extras = nums.extras;
+  const r = await db.from('moradores').insert(dadosNovo).select('*, unidade:unidades(*)').single();
+  if (semColunaExtras(r.error)) { avisar(req, 'O banco ainda não aceita mais de um número por morador (falta a migração 017).', 'erro'); return res.redirect('/moradores'); }
   if (r.error) { avisar(req, r.error.code === '23505' ? 'Este telefone já está cadastrado.' : r.error.message, 'erro'); return res.redirect('/moradores'); }
   await db.from('contatos_pendentes').delete().eq('telefone', telefone);
   let enviado = false;
   if (b.boas_vindas === 'on') enviado = await enviarBoasVindas(r.data);
-  avisar(req, `${b.nome} cadastrado. O assistente já reconhece este número.${enviado ? ' A mensagem de boas-vindas foi enviada no WhatsApp.' : ''}`);
+  avisar(req, `${b.nome} cadastrado. O assistente já reconhece ${nums.extras.length ? 'estes números' : 'este número'}.${avisoNumeros(nums, informados)}${enviado ? ' A mensagem de boas-vindas foi enviada no WhatsApp.' : ''}`);
   res.redirect('/moradores');
 }));
 
@@ -102,17 +117,37 @@ async function enviarBoasVindas(m) {
 // Importação: uma linha por morador -> nome; telefone; bloco; apartamento; e-mail; vaga
 router.post('/moradores/importar', admin, a(async (req, res) => {
   const linhas = String(req.body.lista || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  let criados = 0; const erros = []; const novos = [];
-  for (const [i, linha] of linhas.entries()) {
-    const [nome, tel, bloco, numero, email, vaga] = linha.split(/[;\t]/).map((x) => (x || '').trim());
-    const telefone = normalizarTelefone(tel);
-    if (!nome || telefone.length < 12) { erros.push(`linha ${i + 1}`); continue; }
-    const r = await db.from('moradores').upsert({ nome, telefone, email: email || null, vaga: vaga || null, unidade_id: await unidadeId(bloco, numero) }, { onConflict: 'condominio_id,telefone' }).select('*, unidade:unidades(*)').single();
-    if (r.error) erros.push(`linha ${i + 1}`); else { criados++; novos.push(r.data); }
+  const campos = linhas.map((l) => l.split(/[;\t]/).map((x) => (x || '').trim()));
+  // Confere de uma vez quais números têm WhatsApp (até 3 por pessoa, separados por / ou |)
+  let verificados = null;
+  try { verificados = await require('../orkesio').verificarNumeros(campos.flatMap((c) => numerosDe(c[1]).slice(0, 3).map(normalizarTelefone))); } catch (e) { console.error('[importar] números', e.message); }
+  // Números já cadastrados neste prédio: a importação não mexe nesses cadastros
+  const existentes = ok(await db.from('moradores').select('telefone, telefones_extras'));
+  const jaTem = new Set(existentes.flatMap((m) => [m.telefone, ...(m.telefones_extras || [])]));
+  let criados = 0; let trocados = 0; const erros = []; const pulados = []; const semZap = []; const novos = [];
+  for (const [i, [nome, tel, bloco, numero, email, vaga]] of campos.entries()) {
+    const informados = numerosDe(tel).slice(0, 3);
+    if (informados.some((t) => jaTem.has(normalizarTelefone(t)))) { pulados.push(`linha ${i + 1}`); continue; }
+    const nums = await escolherPrincipal(informados, verificados);
+    if (!nome || nums.principal.length < 12) { erros.push(`linha ${i + 1}`); continue; }
+    if (verificados && !verificados[normalizarTelefone(nums.principal)] && !Object.values(verificados).includes(nums.principal)) semZap.push(`linha ${i + 1}`);
+    if (normalizarTelefone(informados[0]) !== nums.principal) trocados++;
+    const dados = { nome, telefone: nums.principal, email: email || null, vaga: vaga || null, unidade_id: await unidadeId(bloco, numero) };
+    if (nums.extras.length) dados.telefones_extras = nums.extras;
+    const r = await db.from('moradores').insert(dados).select('*, unidade:unidades(*)').single();
+    if (r.error) erros.push(`linha ${i + 1}${semColunaExtras(r.error) ? ' (falta a migração 017)' : ''}`);
+    else { criados++; novos.push(r.data); for (const t of [nums.principal, ...nums.extras]) jaTem.add(t); }
   }
   // Boas-vindas de uma importação vão pela fila lenta, para não arriscar o número
   const naFila = req.body.boas_vindas === 'on' && novos.length ? await require('../servicos').boasVindasEmFila(novos) : 0;
-  avisar(req, `${criados} moradores importados.${naFila ? ` Boas-vindas na fila para ${naFila} (saem aos poucos).` : ''}${erros.length ? ` Não importadas: ${erros.join(', ')}.` : ''}`, erros.length ? 'erro' : 'ok');
+  const partes = [`${criados} moradores importados.`];
+  if (!verificados) partes.push('Não deu para conferir quais números têm WhatsApp (o WhatsApp está conectado?): ficou o primeiro número de cada um.');
+  if (trocados) partes.push(`Em ${trocados}, o principal passou a ser outro número, o que tem WhatsApp.`);
+  if (semZap.length) partes.push(`Sem nenhum número com WhatsApp: ${semZap.join(', ')}.`);
+  if (pulados.length) partes.push(`Já cadastrados (não mexi): ${pulados.join(', ')}.`);
+  if (naFila) partes.push(`Boas-vindas na fila para ${naFila} (saem aos poucos).`);
+  if (erros.length) partes.push(`Não importadas: ${erros.join(', ')}.`);
+  avisar(req, partes.join(' '), erros.length ? 'erro' : 'ok');
   res.redirect('/moradores');
 }));
 
@@ -147,12 +182,16 @@ router.get('/moradores/:id', admin, a(async (req, res) => {
 
 router.post('/moradores/:id', admin, a(async (req, res) => {
   const b = req.body;
+  const informados = numerosDe(b.telefone, b.telefone2, b.telefone3);
+  const nums = await escolherPrincipal(informados);
+  if (nums.principal.length < 12) { avisar(req, 'Informe o WhatsApp com DDD.', 'erro'); return res.redirect(`/moradores/${req.params.id}`); }
+  const extras = b.tem_extras === '1' ? { telefones_extras: nums.extras } : {};
   const r = await db.from('moradores').update({
-    nome: b.nome, telefone: normalizarTelefone(b.telefone), email: b.email || null, tipo: b.tipo, vaga: (b.vaga || '').trim() || null,
+    ...extras, nome: b.nome, telefone: nums.principal, email: b.email || null, tipo: b.tipo, vaga: (b.vaga || '').trim() || null,
     ativo: b.ativo === 'on', aceita_avisos: b.aceita_avisos === 'on', resumo_perfil: b.resumo_perfil || null,
     unidade_id: await unidadeId(b.bloco, b.numero),
   }).eq('id', req.params.id);
-  avisar(req, r.error ? r.error.message : 'Dados salvos.', r.error ? 'erro' : 'ok');
+  avisar(req, r.error ? (semColunaExtras(r.error) ? 'O banco ainda não aceita mais de um número por morador (falta a migração 017).' : r.error.message) : `Dados salvos.${avisoNumeros(nums, informados)}`, r.error ? 'erro' : 'ok');
   res.redirect(`/moradores/${req.params.id}`);
 }));
 

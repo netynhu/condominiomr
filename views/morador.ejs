@@ -58,7 +58,15 @@
     <form class="card campos" method="post" action="/moradores/<%= m.id %>">
       <h2>Cadastro</h2>
       <label>Nome<input name="nome" id="nome" value="<%= m.nome %>" required></label>
-      <label>WhatsApp<input name="telefone" id="telefone" value="<%= m.telefone %>" required></label>
+      <label>WhatsApp principal<input name="telefone" id="telefone" value="<%= m.telefone %>" required></label>
+      <% if ('telefones_extras' in m) { %>
+      <input type="hidden" name="tem_extras" value="1">
+      <div class="linha-campos">
+        <label>Outro número<input name="telefone2" id="telefone2" value="<%= (m.telefones_extras || [])[0] || '' %>" inputmode="tel" placeholder="opcional"></label>
+        <label>Outro número<input name="telefone3" id="telefone3" value="<%= (m.telefones_extras || [])[1] || '' %>" inputmode="tel" placeholder="opcional"></label>
+      </div>
+      <p class="small muted">O assistente reconhece a pessoa pelos 3 números. Ao salvar, o sistema confere qual tem WhatsApp e deixa esse como principal.</p>
+      <% } %>
       <div class="linha-campos">
         <label>Bloco<input name="bloco" id="bloco" value="<%= m.unidade ? m.unidade.bloco : '' %>"></label>
         <label>Apartamento<input name="numero" id="numero" value="<%= m.unidade ? m.unidade.numero : '' %>"></label>

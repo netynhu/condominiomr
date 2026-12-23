@@ -111,6 +111,19 @@ async function linkDoGrupo(jid) {
 
 // Telefones de quem está no grupo (guardado por 2 minutos)
 const cacheParticipantes = new Map(); // jid -> { em, tels }
+// Quais números têm WhatsApp (POST /numbers/check). Devolve { número enviado: número certo no WhatsApp ou '' }.
+// O WhatsApp corrige o nono dígito no id devolvido. Em lotes pequenos: verificar listas grandes de uma vez arrisca o número.
+async function verificarNumeros(numeros) {
+  const lista = [...new Set(numeros.map(soDigitos).filter((n) => n.length >= 10))];
+  const res = {};
+  for (let i = 0; i < lista.length; i += 40) {
+    if (i) await new Promise((r) => setTimeout(r, 3000));
+    const json = await chamar('/numbers/check', { method: 'POST', body: { numbers: lista.slice(i, i + 40) } });
+    for (const r of json.results || []) res[soDigitos(r.query)] = r.on_whatsapp ? (telefoneDoJid(r.id || '') || soDigitos(r.query)) : '';
+  }
+  return res;
+}
+
 async function participantesDoGrupo(grupoJid) {
   const c = cacheParticipantes.get(grupoJid);
   if (c && Date.now() - c.em < 2 * 60000) return c.tels;
@@ -295,4 +308,4 @@ function lerWebhook(body) {
 }
 
 module.exports = {
-  linkDoGrupo, enviarImagemNoGrupo, participantesDoGrupo, numeroDaInstancia, status, conectar, desconectar, configurarWebhook, listarGrupos, enviarTexto, enviarMenu, enviarFoto, enviarNoGrupo, baixarMidia, lerWebhook, idEnviado, _teste: { escolhaParaOrkesio, tipoDeMidia } };
+  verificarNumeros, linkDoGrupo, enviarImagemNoGrupo, participantesDoGrupo, numeroDaInstancia, status, conectar, desconectar, configurarWebhook, listarGrupos, enviarTexto, enviarMenu, enviarFoto, enviarNoGrupo, baixarMidia, lerWebhook, idEnviado, _teste: { escolhaParaOrkesio, tipoDeMidia } };
