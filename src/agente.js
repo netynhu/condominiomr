@@ -257,6 +257,15 @@ async function executar(nome, args, ctx) {
       return { ok: true, numero_da_duvida: d.id, administracao_avisada: true };
     }
     case 'encaminhar_administracao': {
+      // O mesmo morador repetindo o mesmo pedido (ex.: "me coloca no grupo" 2 vezes) não gera outro protocolo
+      // Sem contar o nome do morador e palavras como "morador", "solicita" (estariam em todo pedido dele)
+      const fora = new Set([...palavrasChave(morador.nome), 'morador', 'moradora', 'solicita', 'solicitou', 'pedido', 'pede', 'gostaria', 'deseja']);
+      const chaves = (t) => new Set([...palavrasChave(t)].filter((w) => !fora.has(w)));
+      const alvo = chaves(`${args.assunto} ${args.resumo || ''}`);
+      const meus = ok(await db.from('chamados').select('id, titulo, descricao, status').eq('morador_id', morador.id).eq('categoria', 'administracao')
+        .in('status', ['aberto', 'em_andamento']).gte('criado_em', new Date(Date.now() - 7 * 86400000).toISOString()).order('criado_em', { ascending: false }).limit(10));
+      const mesmo = meus.find((c) => [...chaves(`${c.titulo} ${c.descricao || ''}`)].filter((w) => alvo.has(w)).length >= 2);
+      if (mesmo) return { ok: true, ja_existe: true, protocolo: mesmo.id, status: sv.ROTULO_STATUS[mesmo.status], instrucao: `Este pedido já está registrado no protocolo nº ${mesmo.id}. Diga isso ao morador e que a administração já está cuidando. Não abra outro.` };
       const ch = await sv.abrirChamado({ morador, titulo: args.assunto, descricao: args.resumo, local: rotuloUnidade(morador.unidade), categoria: 'administracao', prioridade: 'normal' });
       ctx.acoes.push(`encaminhado ${ch.id}`);
       return { ok: true, protocolo: ch.id };
