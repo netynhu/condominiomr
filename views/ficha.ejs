@@ -52,6 +52,11 @@
      const marca = (k, sk) => veioDaLeitura(k, sk) ? ' <span class="tag aberto">lido do documento: confira</span>' : '';
      const temSug = Object.keys(sug || {}).length > 0;
      const contradicoes = (sug && sug.contradicoes) || [];
+     const anexo = (tipo, rotulo, accept) => `<div class="campos" style="gap:6px">
+       <label class="btn sec" style="align-self:flex-start;cursor:pointer"><input type="file" data-anexo="${tipo}" accept="${accept}" multiple hidden>📎 ${rotulo}</label>
+       <div class="small muted" data-anexo-status="${tipo}" role="status"></div>
+       ${anexos.filter((x) => x.tipo === tipo).map((x) => `<div class="small">✅ ${String(x.nome).replace(/</g, '&lt;')} <span class="muted">(${Math.max(1, Math.round(x.tamanho / 1024))} KB)</span></div>`).join('')}
+     </div>`;
      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); %>
 
   <%- parte('predio', 1, `
@@ -68,6 +73,8 @@
       <div class="barra-importacao" hidden><span></span></div>
     </div>
     <p class="small muted" style="margin:0">Se a convenção e o regulamento forem arquivos separados, envie um de cada vez. Ou, se preferir:</p>
+    ${anexo('documentos', 'Enviar em PDF, Word ou foto', '.pdf,.doc,.docx,.txt,image/*')}
+    <p class="small muted" style="margin:0">Em PDF ou foto, a equipe de implantação transcreve o documento para o assistente.</p>
     <label>Link dos documentos (Google Drive, Dropbox, OneDrive...)<input name="doc_link" value="${esc(cfg.ficha_doc_link)}" placeholder="https://..."></label>
     <label class="check"><input type="checkbox" name="doc_por_email" ${cfg.ficha_doc_por_email === '1' ? 'checked' : ''}> Vou enviar os documentos por e-mail ou WhatsApp</label>`) %>
 
@@ -83,7 +90,13 @@
       </div>`).join('')}</div>
     <button class="btn sec peq" type="button" data-mais="equipe-linhas" style="align-self:flex-start">+ Pessoa</button>`) %>
 
-  <%- parte('administradora', 4, `
+  <%- parte('moradores', 4, `
+    <p class="ajuda">Para já deixar os moradores cadastrados: <b>nome</b>, <b>WhatsApp</b> e <b>apartamento</b> de cada um. Pode ser o relatório da administradora (PDF ou planilha) ou uma lista colada abaixo. Ninguém recebe mensagem agora: a equipe de implantação confere a lista e cadastra no fim, junto com quem se cadastrar pelo grupo.</p>
+    ${anexo('moradores', 'Enviar a lista (PDF, Excel, CSV ou foto)', '.pdf,.xls,.xlsx,.csv,.txt,.ods,image/*')}
+    <label>Ou cole a lista, um morador por linha<textarea name="moradores_lista" rows="6" placeholder="Maria Souza; (11) 99999-8888; 101&#10;João Lima; (11) 98888-7777 / (11) 97777-6666; Bloco B 204">${esc(cfg.ficha_moradores_lista)}</textarea></label>
+    <p class="small muted" style="margin:0">Até 3 números por pessoa, separados por "/".</p>`) %>
+
+  <%- parte('administradora', 5, `
     <label>Horário de atendimento da administração do condomínio<input name="horario_administracao" value="${esc(cfg.horario_administracao)}" placeholder="Ex.: segunda a sexta, das 9h às 18h"></label>
     <p class="ajuda">Quando o morador perguntar de boleto, 2ª via ou acordo, o assistente diz onde e com quem resolver. Ele nunca fala de valores.</p>
     <div class="linha-campos"><label>Administradora<input name="adm_nome" value="${esc(cfg.adm_nome)}"></label><label>Falar com<input name="adm_contato" value="${esc(cfg.adm_contato)}" placeholder="Nome do contato"></label></div>
@@ -91,7 +104,7 @@
     <div class="linha-campos"><label>WhatsApp<input name="adm_whatsapp" value="${esc(cfg.adm_whatsapp)}" inputmode="tel"></label><label>Telefone<input name="adm_telefone" value="${esc(cfg.adm_telefone)}" inputmode="tel"></label></div>
     <div class="linha-campos"><label>E-mail<input type="email" name="adm_email" value="${esc(cfg.adm_email)}"></label><label>Horário<input name="adm_horario" value="${esc(cfg.adm_horario)}"></label></div>`) %>
 
-  <%- parte('horarios', 5, `
+  <%- parte('horarios', 6, `
     <p class="ajuda">Escreva como o morador entenderia, com dias e horas.${temSug ? ' Os campos marcados foram lidos do documento: confira e corrija se mudou.' : ''}</p>
     <label>Obras, reformas e serviços nos apartamentos${marca('horario_obras')}<input name="horario_obras" value="${esc(sugerido('horario_obras'))}"></label>
     <label>Mudanças${marca('horario_mudancas')}<input name="horario_mudancas" value="${esc(sugerido('horario_mudancas'))}"></label>
@@ -102,15 +115,16 @@
         <input type="hidden" name="contra_assunto" value="${esc(c.assunto)}">
         <label>O que vale hoje<input name="contra_resposta" placeholder="Ex.: vale o regulamento, das 8h às 17h"></label></div>`).join('')}</div>` : ''}`) %>
 
-  <%- parte('dia_a_dia', 6, `
+  <%- parte('dia_a_dia', 7, `
     <p class="ajuda">São as dúvidas mais comuns dos moradores. Deixe em branco o que não se aplica.</p>
     <label>Lixo: onde e quando descartar${marca('regra_lixo')}<textarea name="regra_lixo" rows="2" placeholder="Ex.: a qualquer hora, no térreo, na área do estacionamento; a equipe leva para a rua">${esc(sugerido('regra_lixo'))}</textarea></label>
     <label>Encomendas: quem recebe, onde ficam, fora do horário${marca('regra_encomendas')}<textarea name="regra_encomendas" rows="2" placeholder="Ex.: a portaria recebe das 8h às 17h; depois disso, ficam na recepção">${esc(sugerido('regra_encomendas'))}</textarea></label>
     <label>Reservas (salão, churrasqueira...): como e com quanto tempo de antecedência${marca('regra_reservas')}<textarea name="regra_reservas" rows="2" placeholder="Ex.: pelo aplicativo, com 5 dias de antecedência">${esc(sugerido('regra_reservas'))}</textarea></label>
-    <label>Piscina, academia e áreas de lazer: horários e regras${marca('regra_lazer')}<textarea name="regra_lazer" rows="2">${esc(sugerido('regra_lazer'))}</textarea></label>
-    <label>Outras regras importantes${marca('regra_outros')}<textarea name="regra_outros" rows="2" placeholder="Ex.: pets, bicicletas, visitantes, entregadores, vagas de garagem">${esc(sugerido('regra_outros'))}</textarea></label>`) %>
+    <label>Regras que não estão no regimento${marca('regra_outros')}<textarea name="regra_outros" rows="3" placeholder="Ex.: pets, bicicletas, visitantes, entregadores, vagas de garagem, decisões de assembleia">${esc(sugerido('regra_outros'))}</textarea></label>
+    <p class="small muted" style="margin:0">Tem guia de convivência, placas nas áreas comuns ou comunicados com regras? Envie a foto ou o PDF:</p>
+    ${anexo('regras', 'Enviar guia, placa ou comunicado', '.pdf,.doc,.docx,.txt,image/*')}`) %>
 
-  <%- parte('manutencoes', 7, `
+  <%- parte('manutencoes', 8, `
     <p class="ajuda">Assim o assistente responde perguntas como "quando foi a última limpeza da caixa d'água?" e avisa quando a próxima estiver chegando. Preencha as que souber.</p>
     <div id="manut-linhas">${(manut.length ? manut : sugeridas.map((item) => ({ item }))).map((x) => `
       <div class="linha-rep">
@@ -121,17 +135,21 @@
       </div>`).join('')}</div>
     <button class="btn sec peq" type="button" data-mais="manut-linhas" style="align-self:flex-start">+ Manutenção</button>`) %>
 
-  <%- parte('espacos', 8, `
-    <p class="ajuda">Opcional. Para cada espaço reservável, liste o que o morador confere no início e no fim da reserva (um item por linha). Escreva "(foto)" no fim do item que precisa de foto.</p>
-    <div id="espaco-linhas">${(espacos.length ? espacos.map((e) => ({ nome: e.nome, itens: e.itens.map((i) => i.texto + (i.foto ? ' (foto)' : '')).join('\n') })) : [{ nome: '', itens: '' }]).map((e) => `
+  <%- parte('espacos', 9, `
+    <p class="ajuda">Liste <b>todas</b> as áreas comuns (piscina, academia, salão, churrasqueira, playground, lavanderia...). Com isso o assistente responde "tem academia?", "precisa reservar?", "até que horas a piscina abre?". Para as áreas com reserva, liste o que o morador confere no início e no fim (um item por linha; escreva "(foto)" no fim do item que precisa de foto).</p>
+    <div id="espaco-linhas">${(areas.length ? areas.map((e) => ({ ...e, itens: (e.itens || []).map((i) => i.texto + (i.foto ? ' (foto)' : '')).join('\n') })) : espacos.length ? espacos.map((e) => ({ nome: e.nome, reserva: true, itens: e.itens.map((i) => i.texto + (i.foto ? ' (foto)' : '')).join('\n') })) : [{ nome: '' }]).map((e) => `
       <div class="linha-rep">
-        <label>Espaço<input name="es_nome" value="${esc(e.nome)}" placeholder="Ex.: Espaço gourmet"></label>
-        <label>Itens do checklist<textarea name="es_itens" rows="4" placeholder="Churrasqueira limpa (foto)&#10;20 cadeiras&#10;Geladeira vazia">${esc(e.itens)}</textarea></label>
+        <div class="linha-campos"><label>Área<input name="es_nome" value="${esc(e.nome)}" placeholder="Ex.: Piscina"></label>
+        <label>Precisa reservar?<select name="es_reserva"><option value="nao" ${e.reserva ? '' : 'selected'}>Não, uso livre</option><option value="sim" ${e.reserva ? 'selected' : ''}>Sim</option></select></label></div>
+        <label>Horário<input name="es_horario" value="${esc(e.horario)}" placeholder="Ex.: terça a domingo, das 8h às 22h; segunda fechada"></label>
+        <label>Regras da área<textarea name="es_regras" rows="2" placeholder="Ex.: até 2 convidados por apartamento; proibido vidro; crianças com responsável">${esc(e.regras)}</textarea></label>
+        <label>Checklist da reserva (só se precisa reservar)<textarea name="es_itens" rows="3" placeholder="Churrasqueira limpa (foto)&#10;20 cadeiras&#10;Geladeira vazia">${esc(e.itens)}</textarea></label>
       </div>`).join('')}</div>
-    <button class="btn sec peq" type="button" data-mais="espaco-linhas" style="align-self:flex-start">+ Espaço</button>`) %>
+    <button class="btn sec peq" type="button" data-mais="espaco-linhas" style="align-self:flex-start">+ Área</button>`) %>
 
-  <%- parte('grupo', 9, `
+  <%- parte('grupo', 10, `
     <p class="ajuda">O assistente usa o grupo dos moradores para postar os avisos oficiais e para os moradores se cadastrarem. Ele nunca conversa no grupo.</p>
+    <div class="alerta"><div><b>O ideal é um número de WhatsApp exclusivo para o assistente</b> (um chip só para ele), e não o celular pessoal do síndico, da portaria ou da administração. Assim as conversas dos moradores não se misturam com as pessoais, e o assistente não cai quando alguém mexe em "Aparelhos conectados" ou troca de celular.</div></div>
     <p><b>1.</b> Adicione ao grupo dos moradores o número do assistente${numero ? `: <b>${u.formatarTelefone(numero)}</b>` : ''}.</p>
     <label class="check"><input type="checkbox" name="grupo_ok" ${cfg.ficha_grupo_ok === '1' ? 'checked' : ''}> Já adicionei o número do assistente ao grupo</label>
     <label><b>2.</b> Link de convite do grupo<input name="grupo_convite" value="${esc(cfg.grupo_convite)}" placeholder="https://chat.whatsapp.com/..."></label>
@@ -156,6 +174,22 @@ document.getElementById('arquivo-md')?.addEventListener('change', async (e) => {
     location.href = location.pathname + '?salvo=documentos&parte=predio#predio';
   } catch (err) { st.textContent = err.message; }
 });
+// Arquivos (lista de moradores, regimento em PDF, placas): envia um por vez e recarrega a ficha na mesma parte
+document.querySelectorAll('[data-anexo]').forEach((inp) => inp.addEventListener('change', async () => {
+  const tipo = inp.dataset.anexo; const st = document.querySelector(`[data-anexo-status="${tipo}"]`);
+  const parte = inp.closest('details')?.id || '';
+  try {
+    for (const arquivo of inp.files) {
+      if (arquivo.size > 5 * 1024 * 1024) throw new Error(`${arquivo.name}: maior que 5 MB. Envie por e-mail ou divida o arquivo.`);
+      st.textContent = `Enviando ${arquivo.name}...`;
+      const base64 = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = erro; r.readAsDataURL(arquivo); });
+      const resp = await fetch(location.pathname.replace(/\/$/, '') + '/anexo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nome: arquivo.name, mime: arquivo.type, base64 }) });
+      const j = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(j.erro || 'Não consegui enviar o arquivo.');
+    }
+    location.href = location.pathname + `?parte=${parte}#${parte}`;
+  } catch (err) { st.textContent = err.message; }
+}));
 // "+ Pessoa / + Manutenção / + Espaço\": copia a última linha, vazia
 document.querySelectorAll('[data-mais]').forEach((b) => b.addEventListener('click', () => {
   const box = document.getElementById(b.dataset.mais);

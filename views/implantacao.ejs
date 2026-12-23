@@ -23,6 +23,23 @@
       </div>
     </div>
 
+    <% if (anexos.length || listaMoradores) { %>
+    <div class="card" id="arquivos">
+      <h2>Arquivos enviados pela ficha</h2>
+      <div class="lista">
+        <% for (const x of anexos) { %>
+          <a class="item" href="/implantacao/anexo/<%= x.id %>" style="color:inherit;text-decoration:none"><div><b><%= x.nome %></b>
+            <div class="small muted"><%= tiposAnexo[x.tipo] || x.tipo %> · <%= Math.max(1, Math.round(x.tamanho / 1024)) %> KB · <%= u.dataHora(x.em) %></div></div><span class="small" style="color:var(--accent)">Baixar ›</span></a>
+        <% } %>
+        <% if (listaMoradores) { %>
+          <a class="item" href="/implantacao/moradores.txt" style="color:inherit;text-decoration:none"><div><b>Lista de moradores colada na ficha</b>
+            <div class="small muted"><%= listaMoradores.split('\n').filter((l) => l.trim()).length %> linha(s)</div></div><span class="small" style="color:var(--accent)">Baixar ›</span></a>
+        <% } %>
+      </div>
+      <p class="small muted">A lista de moradores não é cadastrada sozinha: confira e importe em Moradores › Importar lista, sem boas-vindas.</p>
+    </div>
+    <% } %>
+
     <% if (lista.equipeFicha.length) { %>
     <div class="card">
       <h2>Equipe informada na ficha</h2>

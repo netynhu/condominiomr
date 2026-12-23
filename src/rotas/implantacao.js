@@ -13,6 +13,7 @@ router.get('/implantacao', exigir('admin'), a(async (req, res) => {
   const [feitas, lista] = await Promise.all([imp.partesFeitas(), imp.checklist()]);
   res.render('implantacao', {
     titulo: 'Implantação', link: t ? `${env.APP_URL}/ficha/${t}` : '', feitas, partes: imp.PARTES, lista,
+    anexos: await imp.anexos(), tiposAnexo: imp.TIPOS_ANEXO, listaMoradores: cfg.ficha_moradores_lista || '',
     concluida: cfg.ficha_concluida_em || '', atualizada: cfg.ficha_atualizada_em || '', finalizada: cfg.implantacao_finalizada_em || '',
   });
 }));
@@ -23,6 +24,21 @@ router.post('/implantacao/equipe', exigir('admin'), a(async (req, res) => {
     ? `Acessos criados: ${criados.join(', ')}. Em Equipe e acessos, defina a senha de quem entra com e-mail (síndico, administração e portaria) e envie o link para a manutenção.`
     : 'A equipe da ficha já estava cadastrada.');
   res.redirect('/implantacao');
+}));
+
+// Arquivos e lista de moradores enviados pela ficha (só para quem administra)
+router.get('/implantacao/anexo/:id', exigir('admin'), a(async (req, res) => {
+  const x = (await imp.anexos()).find((f) => f.id === req.params.id);
+  if (!x) return res.status(404).send('Arquivo não encontrado');
+  const { buffer, mime } = await require('../fotos').lerFoto(x.id);
+  res.set('Content-Type', mime || 'application/octet-stream');
+  res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(x.nome)}`);
+  res.send(buffer);
+}));
+router.get('/implantacao/moradores.txt', exigir('admin'), a(async (req, res) => {
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="moradores-da-ficha.txt"');
+  res.send((await getConfig()).ficha_moradores_lista || '');
 }));
 
 // Finaliza a implantação: apaga o link da ficha de vez (não cria outro)
@@ -83,9 +99,14 @@ router.get('/ficha/:token', a(async (req, res) => comFicha(req, res, async () =>
   try { numero = await require('../orkesio').numeroDaInstancia(); } catch { /* sem conexão */ }
   res.render('ficha', {
     titulo: 'Ficha de implantação', token: req.params.token, cfg, feitas, partes: imp.PARTES, aberta: req.query.parte || '',
-    equipe: imp.json(cfg.ficha_equipe, []), manut, sugeridas: imp.MANUTENCOES_SUGERIDAS, espacos, numero, salvo: req.query.salvo || '',
+    equipe: imp.json(cfg.ficha_equipe, []), manut, areas: imp.json(cfg.ficha_areas, []), anexos: await imp.anexos(), sugeridas: imp.MANUTENCOES_SUGERIDAS, espacos, numero, salvo: req.query.salvo || '',
     sug: await importacao.sugestoesDaFicha(), PADRAO: require('../db').PADRAO,
   });
+})));
+
+// Arquivo enviado pela ficha (PDF, planilha, foto): vem em base64 pelo navegador
+router.post('/ficha/:token/anexo', a(async (req, res) => comFicha(req, res, async () => {
+  try { await imp.salvarAnexo(req.body || {}); res.json({ ok: true }); } catch (e) { res.status(400).json({ erro: e.message }); }
 })));
 
 router.post('/ficha/:token/concluir', a(async (req, res) => comFicha(req, res, async () => {

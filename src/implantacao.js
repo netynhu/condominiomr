@@ -10,11 +10,12 @@ const PARTES = [
   { id: 'predio', titulo: 'Prédio' },
   { id: 'documentos', titulo: 'Convenção e regulamento' },
   { id: 'equipe', titulo: 'Equipe' },
+  { id: 'moradores', titulo: 'Lista dos moradores' },
   { id: 'administradora', titulo: 'Administração e administradora' },
   { id: 'horarios', titulo: 'Horários permitidos' },
   { id: 'dia_a_dia', titulo: 'Regras do dia a dia' },
   { id: 'manutencoes', titulo: 'Últimas manutenções' },
-  { id: 'espacos', titulo: 'Espaços reserváveis (opcional)' },
+  { id: 'espacos', titulo: 'Áreas comuns e checklists' },
   { id: 'grupo', titulo: 'Grupo dos moradores' },
 ];
 
@@ -90,8 +91,13 @@ async function salvarParte(parte, b) {
       }
       break;
     }
+    case 'moradores':
+      // Só guarda a lista: o cadastro é feito pela equipe de implantação no fim, cruzando com quem se cadastrou pelo grupo
+      await setConfig({ ficha_moradores_lista: t(b.moradores_lista) });
+      break;
     case 'dia_a_dia':
-      await setConfig({ regra_lixo: t(b.regra_lixo), regra_encomendas: t(b.regra_encomendas), regra_reservas: t(b.regra_reservas), regra_lazer: t(b.regra_lazer), regra_outros: t(b.regra_outros) });
+      // (piscina, academia e lazer agora vêm da parte "Áreas comuns")
+      await setConfig({ regra_lixo: t(b.regra_lixo), regra_encomendas: t(b.regra_encomendas), regra_reservas: t(b.regra_reservas), regra_outros: t(b.regra_outros) });
       break;
     case 'manutencoes':
       await salvarManutencoes(b);
@@ -130,20 +136,44 @@ async function salvarManutencoes(b) {
   }
 }
 
-// Espaços reserváveis com o checklist (um item por linha; "(foto)" no fim pede foto)
+// Áreas comuns: horário, se precisa reservar, regras e o checklist (um item por linha; "(foto)" no fim pede foto).
+// O texto de todas as áreas vira a regra "Piscina, academia e lazer" do assistente; as reserváveis viram Espaços com checklist.
 async function salvarEspacos(b) {
-  const espacos = lista(b.es_nome).map((nome, i) => ({
-    nome: String(nome || '').trim(),
+  const t = (v) => String(v ?? '').trim();
+  const areas = lista(b.es_nome).map((nome, i) => ({
+    nome: t(nome), horario: t(lista(b.es_horario)[i]), reserva: lista(b.es_reserva)[i] === 'sim', regras: t(lista(b.es_regras)[i]),
     itens: String(lista(b.es_itens)[i] || '').split('\n').map((l) => l.trim()).filter(Boolean)
       .map((l) => ({ texto: l.replace(/\(foto\)\s*$/i, '').trim(), foto: /\(foto\)\s*$/i.test(l) })),
-  })).filter((e) => e.nome && e.itens.length);
-  for (const e of espacos) {
+  })).filter((e) => e.nome);
+  await setConfig({ ficha_areas: JSON.stringify(areas) });
+  const texto = areas.filter((e) => e.horario || e.regras || e.reserva).map((e) => {
+    const partes = [e.horario && `horário: ${e.horario}`, e.reserva ? 'precisa reservar' : 'uso livre, sem reserva', e.regras].filter(Boolean);
+    return `${e.nome}: ${partes.join('; ')}.`;
+  }).join('\n');
+  if (texto) await setConfig({ regra_lazer: texto });
+  for (const e of areas.filter((x) => x.reserva && x.itens.length)) {
     const r = await db.from('espacos').select('id').eq('nome', e.nome).eq('ativo', true).limit(1);
     if (r.error) { console.error('[ficha] espaços', r.error.message); return; } // migração 012 ainda não rodou
     if (r.data[0]) ok(await db.from('espacos').update({ itens: e.itens }).eq('id', r.data[0].id));
     else ok(await db.from('espacos').insert({ nome: e.nome, itens: e.itens }));
   }
 }
+
+// Arquivos enviados pela ficha (lista de moradores, regimento em PDF, placas e guias). Ficam para a equipe de implantação.
+const TIPOS_ANEXO = { moradores: 'Lista de moradores', documentos: 'Convenção / regulamento', regras: 'Regras, placas e guias' };
+const LIMITE_ANEXO = 5 * 1024 * 1024;
+async function salvarAnexo({ tipo, nome, mime, base64 }) {
+  if (!TIPOS_ANEXO[tipo]) throw new Error('Tipo de arquivo inválido.');
+  const buffer = Buffer.from(String(base64 || ''), 'base64');
+  if (!buffer.length) throw new Error('Arquivo vazio.');
+  if (buffer.length > LIMITE_ANEXO) throw new Error('Arquivo maior que 5 MB. Envie em partes ou por e-mail.');
+  const id = await require('./fotos').salvarFoto(buffer, String(mime || 'application/octet-stream').slice(0, 100), 'ficha');
+  const anexos = json((await getConfig()).ficha_anexos, []);
+  anexos.push({ id, tipo, nome: String(nome || 'arquivo').slice(0, 120), mime, tamanho: buffer.length, em: new Date().toISOString() });
+  await setConfig({ ficha_anexos: JSON.stringify(anexos), ficha_atualizada_em: new Date().toISOString() });
+  return id;
+}
+const anexos = async () => json((await getConfig()).ficha_anexos, []);
 
 // Cria os acessos da equipe informada na ficha (quem ainda não existe). Senha aleatória: definida depois no painel.
 async function criarEquipeDaFicha() {
@@ -185,10 +215,11 @@ async function checklist() {
     { ok: manut > 0, texto: 'Últimas manutenções registradas', onde: '/manutencoes', obrigatorio: false },
     { ok: Boolean(cfg.grupo_jid), texto: 'Grupo dos moradores escolhido', onde: '/whatsapp/grupos', obrigatorio: true },
     { ok: Boolean(cfg.grupo_convite), texto: 'Link de convite do grupo (para o cadastro dos moradores)', onde: '/configuracoes', obrigatorio: false },
-    { ok: whats === true, texto: 'WhatsApp do assistente conectado', onde: '/whatsapp', obrigatorio: true },
+    { ok: whats === true, texto: 'WhatsApp do assistente conectado', onde: '/whatsapp', obrigatorio: true, dica: 'O ideal é um número exclusivo para o assistente, não o celular pessoal de alguém da equipe.' },
+    { ok: Boolean(cfg.ficha_moradores_lista) || json(cfg.ficha_anexos, []).some((x) => x.tipo === 'moradores'), texto: 'Lista dos moradores recebida (nome, WhatsApp e apartamento)', onde: '/implantacao#arquivos', obrigatorio: false },
     { ok: moradores > 0, texto: 'Moradores cadastrados (depois do convite no grupo)', onde: '/moradores', obrigatorio: false },
   ];
   return { itens, pronto: itens.filter((i) => i.obrigatorio).every((i) => i.ok), equipeFicha };
 }
 
-module.exports = { PARTES, MANUTENCOES_SUGERIDAS, token, condominioDoToken, partesFeitas, salvarParte, criarEquipeDaFicha, checklist, json };
+module.exports = { TIPOS_ANEXO, salvarAnexo, anexos, PARTES, MANUTENCOES_SUGERIDAS, token, condominioDoToken, partesFeitas, salvarParte, criarEquipeDaFicha, checklist, json };
