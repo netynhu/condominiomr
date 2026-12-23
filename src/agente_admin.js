@@ -348,7 +348,7 @@ async function executar(nome, args, ctx) {
       if (imagem) { dados.imagem = imagem; if (imagem === ctx.foto) ctx.limparMidia?.(); }
       const av = ok(await db.from('avisos').insert(dados).select().single());
       const cfg = await getConfig();
-      const previa = soImagem ? '(só a imagem, sem nenhum texto)' : `📢 *${av.titulo}*\n\n${av.texto}\n\n_${cfg.nome_predio} · Administração_`;
+      const previa = soImagem ? '(só a imagem, sem nenhum texto)' : sv.formatarAviso(av.titulo, av.texto, cfg.nome_predio);
       ctx.avisoPreparado = av.id;
       const nomesDestino = destinos.map((g) => `"${g.nome}"`);
       return { aviso_id: av.id, canal, com_imagem: Boolean(av.imagem), destino: destinos.length > 1 ? `grupos ${nomesDestino.join(' e ')}` : `grupo ${nomesDestino[0]}`, previa };

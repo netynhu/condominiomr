@@ -314,13 +314,22 @@ function acharGrupos(cfg, nomes) {
   return doPredio.filter((g) => pedidos.some((n) => norm(g.nome) === n || norm(g.nome).includes(n) || (n.length >= 4 && n.includes(norm(g.nome)))));
 }
 
+// Aviso no grupo em formato de alerta, para chamar a atenção de quem rola a conversa
+function formatarAviso(titulo, texto, nomePredio) {
+  const limpo = String(texto || '').replaceAll('{nome}', '').replace(/^\s*Olá,?\s*!?\s*/i, '').trim();
+  const faixa = '━━━━━━━━━━━━━━━';
+  const topo = `🚨 *AVISO IMPORTANTE* 🚨\n${faixa}`;
+  const corpo = [titulo && `📢 *${String(titulo).trim().toUpperCase()}*`, limpo].filter(Boolean).join('\n\n');
+  return `${topo}\n\n${corpo}\n\n${faixa}\n_${nomePredio || 'Condomínio'} · Administração_`;
+}
+
 async function postarNoGrupo(titulo, texto, imagemId, grupos) {
   const cfg = await getConfig();
   const destinos = grupos && grupos.length ? grupos : gruposDoAviso(null, cfg);
   if (!destinos.length) throw new Error('Escolha o grupo dos moradores na página do WhatsApp antes de postar avisos.');
   const limpo = String(texto || '').replaceAll('{nome}', '').replace(/^\s*Olá,?\s*!?\s*/i, '').trim();
   // Imagem sem texto: pediram para postar só a imagem, sem legenda nenhuma
-  const msg = imagemId && !limpo ? '' : [titulo && `📢 *${titulo}*`, limpo, `_${cfg.nome_predio} · Administração_`].filter(Boolean).join('\n\n');
+  const msg = imagemId && !limpo ? '' : formatarAviso(titulo, limpo, cfg.nome_predio);
   const buffer = imagemId ? (await lerFoto(imagemId)).buffer : null;
   for (const [i, g] of destinos.entries()) {
     if (i) await new Promise((r) => setTimeout(r, 3000));
@@ -479,5 +488,5 @@ async function enfileirar(publico, texto, avisoId) {
 
 module.exports = {
   acharMorador, moradorEmTodos, escolherPrincipal, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
-  registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, gruposDoAviso, acharGrupos, telefonesZeladores, ROTULO_STATUS,
+  registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, formatarAviso, gruposDoAviso, acharGrupos, telefonesZeladores, ROTULO_STATUS,
 };
