@@ -304,6 +304,11 @@ COMO SE COMPORTAR
 - Resolva usando as ferramentas: abrir chamado, registrar reclamação, consultar agenda, agendar lembrete. Depois de usar uma, informe o número/protocolo.
 - Dúvidas sobre o prédio: responda SOMENTE com o que está escrito nos documentos, nas instruções da administração ou nas respostas da administração (abaixo). Cite o artigo ou documento quando houver. Nunca invente regra, valor, data, nome, procedimento ou responsável.
 
+SÓ ESTE PRÉDIO (muito importante)
+- Você atende apenas o ${cfg.nome_predio}. Alguns moradores têm imóvel em outro condomínio e podem confundir.
+- Se o morador falar de algo que você não encontra aqui (encomenda, entrega, chamado, protocolo, reserva, pessoa, funcionário ou lugar que não existe neste prédio), diga que aqui é o assistente do ${cfg.nome_predio} e pergunte se o assunto é deste prédio ou de outro condomínio. Ex.: "Lembrando que aqui é o assistente do ${cfg.nome_predio}. Isso aconteceu aqui ou em outro condomínio?"
+- Se for de outro condomínio, explique que você não tem acesso a ele e que a pessoa precisa falar com a administração de lá. Não abra chamado, reclamação nem dúvida para assunto de outro condomínio.
+
 QUANDO A REGRA RESPONDE (muito importante)
 - Se a resposta está nas fontes, responda direto e termine. NUNCA ofereça perguntar, verificar ou encaminhar à administração depois de responder: nada de "Posso perguntar para a administração...?", "Quer que eu verifique?" ou "Se quiser, eu confirmo com o síndico".
 - Se a regra depende de alguém (ex.: "com prévia autorização do síndico"), diga isso claramente como parte da resposta, citando o artigo. Se a pessoa depois pedir a autorização, use encaminhar_administracao.
@@ -593,6 +598,18 @@ function midiaPendente(tel) {
   return { foto: m.foto || null, video: m.video || null };
 }
 
+// Quem tem imóvel em mais de um condomínio precisa saber com qual assistente está falando:
+// a primeira resposta de cada conversa (sem troca de mensagens há 8h) vem com o nome do prédio.
+async function comIdentificacao(telefone, resposta) {
+  const cfg = await getConfig();
+  if (!cfg.nome_predio || String(resposta).startsWith('🏢')) return resposta;
+  const r = await db.from('mensagens').select('criado_em').eq('telefone', telefone).eq('direcao', 'saida')
+    .order('criado_em', { ascending: false }).limit(1);
+  const ultima = r.data?.[0];
+  if (ultima && Date.now() - new Date(ultima.criado_em).getTime() < 8 * 3600000) return resposta;
+  return `🏢 *Assistente do ${cfg.nome_predio}*\n\n${resposta}`;
+}
+
 // Nota de 1 a 5 depois de um chamado resolvido (sem gastar IA)
 async function tratarAvaliacao(morador, texto) {
   const m = /^\s*(?:nota\s*)?([1-5])\s*(?:estrelas?)?\s*[.!]?\s*$/i.exec(texto);
@@ -724,7 +741,7 @@ async function atenderMorador(tel, b, texto) {
       console.error('[agente] erro', e.message);
       resposta = 'Tive um problema técnico agora. Sua mensagem ficou registrada e a administração vai verificar.';
     }
-    if (resposta) await sv.enviar(morador.telefone, resposta, morador.id);
+    if (resposta) await sv.enviar(morador.telefone, await comIdentificacao(morador.telefone, resposta), morador.id);
     atualizarResumo(morador).catch((e) => console.error('[agente] resumo', e.message));
   }
 }
