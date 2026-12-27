@@ -254,6 +254,23 @@ ${msg}` : msg;
   return ch;
 }
 
+// Foto ou vídeo que chega depois, para um chamado já aberto. O primeiro vira a foto do chamado;
+// os seguintes ficam no histórico, para não apagar o que já estava lá.
+const MIDIA_EXTRA = /^\[midia:(foto|video):([\w-]+)\]\s*/;
+async function anexarAoChamado(id, { morador, foto, video }) {
+  const c = ok(await db.from('chamados').select('*').eq('id', id).in('status', ['aberto', 'em_andamento']).maybeSingle());
+  const dele = c && c.morador_id === morador.id;
+  if (!c || (c.categoria === 'administracao' && !dele)) return null;
+  const quem = dele ? morador.nome : 'Outro morador';
+  for (const [tipo, arquivo, rotulo] of [['foto', foto, 'Foto'], ['video', video, 'Vídeo']]) {
+    if (!arquivo) continue;
+    if (!c[tipo]) ok(await db.from('chamados').update({ [tipo]: arquivo, atualizado_em: new Date().toISOString() }).eq('id', c.id));
+    await registrarHistoricoChamado(c.id, `${c[tipo] ? `[midia:${tipo}:${arquivo}] ` : ''}${rotulo} enviad${tipo === 'foto' ? 'a' : 'o'} pelo WhatsApp`, quem);
+  }
+  return c;
+}
+const midiasExtras = (historico) => historico.map((h) => ({ id: h.id, tipo: (MIDIA_EXTRA.exec(h.acao) || [])[1] })).filter((x) => x.tipo);
+
 const ROTULO_STATUS = { aberto: 'aberto', em_andamento: 'em andamento', resolvido: 'resolvido', cancelado: 'cancelado' };
 
 async function mudarStatusChamado(id, status, observacao, usuarioNome, fotoConclusao) {
@@ -478,6 +495,7 @@ async function enfileirar(publico, texto, avisoId) {
 }
 
 module.exports = {
+  anexarAoChamado, midiasExtras, MIDIA_EXTRA,
   acharMorador, moradorEmTodos, escolherPrincipal, escolhaRespondida, telefonesDaEquipe, telefonesDoPapel, telefonesManutencao, noTurno, condominiosDoUsuario, enviar, enviarBotoes, avisarEquipe, atualizarReclamacao, reabrirReclamacao, boasVindas, boasVindasEmFila, abrirChamado, mudarStatusChamado, registrarReclamacao,
   registrarHistoricoChamado, unidadeId, enfileirar, destinatarios, chaveUnidade, unidadeDaVaga, postarNoGrupo, gruposDoAviso, acharGrupos, telefonesZeladores, ROTULO_STATUS,
 };

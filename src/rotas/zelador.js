@@ -95,7 +95,8 @@ router.post('/z/novo', equipe, express6mb(), a(async (req, res) => {
 router.get('/z/:id', equipe, a(async (req, res) => {
   const c = ok(await db.from('chamados').select('*, morador:moradores(nome, unidade:unidades(bloco, numero))').eq('id', req.params.id).maybeSingle());
   if (!c || c.categoria === 'administracao') return res.redirect('/z');
-  res.render('z/chamado', { titulo: `Chamado ${c.id}`, c });
+  const extras = sv.midiasExtras(ok(await db.from('chamado_historico').select('id, acao').eq('chamado_id', c.id).order('criado_em')));
+  res.render('z/chamado', { titulo: `Chamado ${c.id}`, c, extras });
 }));
 
 router.post('/z/:id/comecar', equipe, a(async (req, res) => {
@@ -114,7 +115,12 @@ router.post('/z/:id/terminar', equipe, express6mb(), a(async (req, res) => {
 // ---------- Fotos (só para quem está logado) ----------
 router.get('/foto/:id/:qual', exigir('admin', 'zelador', 'conselho'), a(async (req, res) => {
   const c = ok(await db.from('chamados').select('*').eq('id', req.params.id).maybeSingle());
-  const caminho = { conclusao: c?.foto_conclusao, video: c?.video, problema: c?.foto }[req.params.qual];
+  let caminho = { conclusao: c?.foto_conclusao, video: c?.video, problema: c?.foto }[req.params.qual];
+  const extra = /^extra-(\d+)$/.exec(req.params.qual);
+  if (c && extra) {
+    const h = ok(await db.from('chamado_historico').select('acao').eq('id', extra[1]).eq('chamado_id', c.id).maybeSingle());
+    caminho = (sv.MIDIA_EXTRA.exec(h?.acao || '') || [])[2];
+  }
   if (!caminho) return res.sendStatus(404);
   const { buffer, mime } = await lerFoto(caminho);
   res.set({ 'Cache-Control': 'private, max-age=86400', 'Accept-Ranges': 'bytes', 'Content-Type': mime });

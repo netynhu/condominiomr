@@ -28,7 +28,7 @@
 
     <h3>Histórico</h3>
     <div class="lista">
-      <% for (const h of historico) { %><div class="item"><div><%= h.acao %><div class="small muted"><%= h.usuario_nome %> · <%= u.dataHora(h.criado_em) %></div></div></div><% } %>
+      <% for (const h of historico) { %><div class="item"><div><%= h.acao.replace(/^\[midia:[^\]]*\]\s*/, '') %><% const mx = /^\[midia:(foto|video):/.exec(h.acao); if (mx && mx[1] === 'foto') { %><img src="/foto/<%= c.id %>/extra-<%= h.id %>" alt="Foto enviada depois" loading="lazy" style="display:block;max-width:240px;width:100%;margin-top:6px;border-radius:10px;border:1px solid var(--line)"><% } else if (mx) { %><video src="/foto/<%= c.id %>/extra-<%= h.id %>" controls playsinline preload="metadata" style="display:block;max-width:320px;width:100%;margin-top:6px;border-radius:10px;background:#000"></video><% } %><div class="small muted"><%= h.usuario_nome %> · <%= u.dataHora(h.criado_em) %></div></div></div><% } %>
     </div>
   </div>
 

@@ -41,6 +41,11 @@ const FERRAMENTAS = [
     },
   },
   {
+    name: 'anexar_ao_chamado',
+    description: 'Coloca a foto ou o vídeo que o morador acabou de mandar em um chamado que JÁ existe (dele ou de outro morador, sobre o mesmo problema). Use sempre que a mídia chegar depois do chamado. Abrir um chamado novo já anexa sozinho.',
+    parameters: { type: 'object', properties: { numero: { type: 'integer', description: 'Número do chamado já aberto' } }, required: ['numero'] },
+  },
+  {
     name: 'consultar_meus_chamados',
     description: 'Lista os chamados recentes deste morador e o status de cada um.',
     parameters: { type: 'object', properties: {} },
@@ -164,12 +169,23 @@ async function executar(nome, args, ctx) {
       // Já existe chamado aberto sobre o mesmo problema (ex.: elevador): não abre outro, a não ser que ele confirme que é outro
       if (!args.outro_problema) {
         const igual = await chamadoParecido(morador, `${args.titulo} ${args.local || ''}`);
-        if (igual) return { ok: false, ja_existe: true, numero: igual.id, titulo: igual.titulo, status: sv.ROTULO_STATUS[igual.status], instrucao: `Já existe o chamado nº ${igual.id} (${igual.titulo}) em aberto. Avise o morador e não abra outro. Só abra um novo, com outro_problema=true, se ele disser que é um problema diferente.` };
+        if (igual) return { ok: false, ja_existe: true, numero: igual.id, titulo: igual.titulo, status: sv.ROTULO_STATUS[igual.status], instrucao: `Já existe o chamado nº ${igual.id} (${igual.titulo}) em aberto. Avise o morador e não abra outro. Só abra um novo, com outro_problema=true, se ele disser que é um problema diferente.${ctx.foto || ctx.video ? ` A mídia que ele mandou AINDA NÃO foi anexada: se for do mesmo problema, chame agora anexar_ao_chamado com o número ${igual.id}.` : ''}` };
       }
       const ch = await sv.abrirChamado({ morador, ...args, categoria: args.categoria || 'manutencao', foto: ctx.foto || null, video: ctx.video || null });
       ctx.acoes.push(`chamado ${ch.id}`);
-      if (ctx.foto || ctx.video) ctx.limparMidias?.();
-      return { ok: true, numero: ch.id, foto_anexada: Boolean(ctx.foto), video_anexado: Boolean(ctx.video) };
+      const r = { ok: true, numero: ch.id, foto_anexada: Boolean(ctx.foto), video_anexado: Boolean(ctx.video) };
+      if (ctx.foto || ctx.video) { ctx.foto = ctx.video = null; ctx.limparMidias?.(); }
+      return r;
+    }
+    case 'anexar_ao_chamado': {
+      if (!ctx.foto && !ctx.video) return { ok: false, erro: 'Não há foto nem vídeo novo para anexar. Se ele quiser mandar um, peça para enviar agora.' };
+      const c = await sv.anexarAoChamado(Number(args.numero), { morador, foto: ctx.foto, video: ctx.video });
+      if (!c) return { ok: false, erro: 'Não achei esse chamado em aberto, e nada foi anexado. Não diga que anexou.' };
+      const r = { ok: true, numero: c.id, foto_anexada: Boolean(ctx.foto), video_anexado: Boolean(ctx.video) };
+      ctx.acoes.push(`mídia no chamado ${c.id}`);
+      ctx.foto = ctx.video = null; // não entra duas vezes
+      ctx.limparMidias?.();
+      return r;
     }
     case 'consultar_meus_chamados': {
       const l = ok(await db.from('chamados').select('id, titulo, status, criado_em, observacao_equipe').eq('morador_id', morador.id).order('criado_em', { ascending: false }).limit(6));
@@ -478,6 +494,15 @@ async function garantirEncaminhamento(resposta, morador, pergunta, ctx) {
   }
 }
 
+// Rede de segurança: disse que anexou, mas a mídia ainda não entrou em chamado nenhum
+async function garantirAnexo(resposta, ctx, anteriores) {
+  if ((!ctx.foto && !ctx.video) || !/\banex(?:ad[oa]s?|ei|amos)\b/i.test(resposta) || /\bn[ãa]o (?:foi|foram|est[áa]|consegui)[^.]*anex/i.test(resposta)) return resposta;
+  const NUMERO = /chamado\s*(?:n[ºo°.]*\s*)?(\d+)/i;
+  const citado = NUMERO.exec(resposta) || [...anteriores].reverse().map((m) => m.direcao === 'saida' && NUMERO.exec(m.texto)).find(Boolean);
+  const r = citado ? await executar('anexar_ao_chamado', { numero: citado[1] }, ctx).catch((e) => { console.error('[agente] anexo', e.message); return null; }) : null;
+  return r?.ok ? resposta : `${resposta}\n\nCorrigindo: o arquivo que você mandou ainda não entrou em nenhum chamado. Me diga o que está acontecendo e onde, que eu registro com ele.`;
+}
+
 async function responder(morador, texto, { foto = null, video = null, limparMidias } = {}) {
   const cfg = await getConfig();
   const anteriores = ok(await db.from('mensagens').select('direcao, texto').eq('telefone', morador.telefone).order('criado_em', { ascending: false }).limit(HISTORICO + 1)).reverse();
@@ -490,7 +515,7 @@ async function responder(morador, texto, { foto = null, video = null, limparMidi
   }
   if (foto || video) {
     const oQue = [foto && 'foto', video && 'vídeo'].filter(Boolean).join(' e ');
-    variavel += `\n\nO morador mandou ${oQue} há pouco. Se você abrir um chamado agora, ${foto && video ? 'eles são anexados' : 'é anexado'} automaticamente; diga isso a ele.`;
+    variavel += `\n\nO morador mandou ${oQue} há pouco. AINDA NÃO está em nenhum chamado: abrir_chamado anexa junto; se o chamado já existe, use anexar_ao_chamado. Só diga que anexou se a ferramenta confirmar.`;
   }
   variavel += '\n\nFORMATOS: áudios chegam transcritos; fotos chegam com a descrição do que aparece; vídeos você não assiste, mas ficam guardados; "[respondendo em cima de ...]" indica que a pessoa respondeu citando uma mensagem anterior: use isso para entender a que ela se refere.';
 
@@ -509,7 +534,7 @@ async function responder(morador, texto, { foto = null, video = null, limparMidi
     registrarUso(r.usage);
     const msg = r.choices[0].message;
     if (!msg.tool_calls?.length) {
-      const final = await garantirEncaminhamento(await semOferta((msg.content || '').trim(), morador, texto, ctx), morador, texto, ctx);
+      const final = await garantirEncaminhamento(await semOferta(await garantirAnexo((msg.content || '').trim(), ctx, anteriores), morador, texto, ctx), morador, texto, ctx);
       // Aviso fixo antes da pausa (não depende da IA lembrar)
       return ctx.avisoPausa ? `${final}
 
@@ -816,7 +841,7 @@ async function lerConteudo(tel, { texto, midia, ids, tipoMensagem, nomeArquivo, 
     case 'imagem':
       try {
         const { descricao } = await guardarFotoDoMorador(tel, ids, texto);
-        return `[o morador enviou uma foto.${legenda} Leitura automática da foto (pode errar; na dúvida, confirme com o morador): ${descricao || 'não consegui descrever'}. Se for um problema, ela é anexada ao chamado]`;
+        return `[o morador enviou uma foto.${legenda} Leitura automática da foto (pode errar; na dúvida, confirme com o morador): ${descricao || 'não consegui descrever'}. Ela só entra em um chamado por abrir_chamado ou anexar_ao_chamado]`;
       } catch (e) {
         console.error('[agente] foto', e.message);
         return texto || '[o morador enviou uma foto que não consegui abrir: peça para mandar de novo]';
@@ -892,7 +917,7 @@ async function receberMensagemPrivada(ev) {
 async function classificarProblemaDoGrupo(texto, jaTratados = []) {
   try {
     const bruto = await completar(
-      `Você lê mensagens do grupo de WhatsApp de um condomínio. Diga se a mensagem relata um problema concreto nas áreas comuns ou na estrutura do prédio que a equipe deveria resolver (algo quebrado, vazamento, sujeira, falta de luz/água, portão, elevador, segurança). Conversas, piadas, avisos, vendas e opiniões não contam.${jaTratados.length ? ` Esta pessoa já foi atendida hoje sobre: ${jaTratados.join('; ')}. Se a mensagem for sobre um desses mesmos problemas, responda problema=false.` : ''} Prioridade: "urgente" se há risco imediato (pessoa presa no elevador, fogo, alagamento, gás), "alta" se afeta muita gente (sem água, sem luz, portão da garagem travado), senão "normal". Responda só JSON: {"problema": true|false, "resumo": "até 8 palavras, ex.: o portão da garagem travado", "prioridade": "urgente|alta|normal"}`,
+      `Você lê mensagens do grupo de WhatsApp de um condomínio. Diga se a mensagem relata um problema concreto nas áreas comuns ou na estrutura do prédio que a equipe deveria resolver (algo quebrado, vazamento, sujeira, falta de luz/água, portão, elevador, segurança). Conversas, piadas, avisos, vendas e opiniões não contam. Também não conta (problema=false) quando a própria mensagem diz que já foi resolvido, consertado ou voltou ao normal, ou é um comunicado de que a equipe já está cuidando.${jaTratados.length ? ` Esta pessoa já foi atendida hoje sobre: ${jaTratados.join('; ')}. Se a mensagem for sobre um desses mesmos problemas, responda problema=false.` : ''} Prioridade: "urgente" se há risco imediato (pessoa presa no elevador, fogo, alagamento, gás), "alta" se afeta muita gente (sem água, sem luz, portão da garagem travado), senão "normal". Responda só JSON: {"problema": true|false, "resumo": "até 8 palavras, ex.: o portão da garagem travado", "prioridade": "urgente|alta|normal"}`,
       String(texto).slice(0, 800),
       { maxTokens: 80, temperatura: 0 },
     );
@@ -938,4 +963,4 @@ async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
     [`🔧 Abrir chamado|abrir_chamado_grupo${grupoMsgId ? `:${grupoMsgId}` : ''}`, 'Não precisa|nao_precisa'], { planoB: 'É só responder aqui.', moradorId: morador.id });
 }
 
-module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, avaliarMensagemDeQuemNaoTemCadastro, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta, naoEhForaDoAssunto } };
+module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, avaliarMensagemDeQuemNaoTemCadastro, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta, naoEhForaDoAssunto, garantirAnexo } };
