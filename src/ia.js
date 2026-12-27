@@ -8,12 +8,37 @@ function openai() {
   return cliente;
 }
 
+// Os modelos novos (gpt-5 em diante) pedem outros parâmetros: o limite se chama max_completion_tokens e a
+// temperatura só vale sem raciocínio. As ferramentas do assistente também só funcionam com esforço "none".
+const modeloAntigo = (modelo) => /^gpt-(3|4)/.test(modelo);
+function opcoes(modelo, { temperatura, maxTokens, esforco = 'none' } = {}) {
+  if (modeloAntigo(modelo)) return { model: modelo, temperature: temperatura, ...(maxTokens ? { max_tokens: maxTokens } : {}) };
+  return {
+    model: modelo,
+    reasoning_effort: esforco,
+    ...(esforco === 'none' ? { temperature: temperatura } : {}),
+    ...(maxTokens ? { max_completion_tokens: maxTokens } : {}),
+  };
+}
+
+// Marca o fim da parte fixa do prompt, que a OpenAI guarda e cobra mais barato nas próximas mensagens
+function parteFixa(modelo, texto) {
+  if (modeloAntigo(modelo)) return { role: 'system', content: texto };
+  return { role: 'system', content: [{ type: 'text', text: texto, prompt_cache_breakpoint: { mode: 'explicit' } }] };
+}
+
+// Áudio -> texto em português
+async function transcrever(arquivo) {
+  const modelo = env.OPENAI_TRANSCRIBE_MODEL;
+  const idioma = modelo === 'gpt-transcribe' ? { languages: ['pt'] } : { language: 'pt' };
+  const r = await openai().audio.transcriptions.create({ file: arquivo, model: modelo, ...idioma });
+  return (r.text || '').trim();
+}
+
 // Chamada simples: instrução + conteúdo -> texto
 async function completar(sistema, usuario, { temperatura = 0.3, maxTokens = 1200 } = {}) {
   const r = await openai().chat.completions.create({
-    model: env.OPENAI_MODEL,
-    temperature: temperatura,
-    max_tokens: maxTokens,
+    ...opcoes(env.OPENAI_MODEL, { temperatura, maxTokens }),
     messages: [
       { role: 'system', content: sistema },
       { role: 'user', content: usuario },
@@ -27,9 +52,7 @@ async function descreverImagem(buffer, mime = 'image/jpeg', contexto = '') {
   // Imagens minúsculas (miniaturas, ícones) fazem a IA inventar conteúdo: nem tenta
   if (!buffer || buffer.length < 4000) return 'Foto ilegível';
   const r = await openai().chat.completions.create({
-    model: env.OPENAI_MODEL,
-    temperature: 0.2,
-    max_tokens: 160,
+    ...opcoes(env.OPENAI_MODEL, { temperatura: 0.2, maxTokens: 160 }),
     messages: [
       { role: 'system', content: 'Você descreve fotos enviadas por moradores de condomínio ao assistente do prédio. Em português, em até 2 frases objetivas: o que aparece e, se houver, qual problema (algo quebrado, vazamento, sujeira, carro mal parado, risco). Leia placas, números de vaga ou de apartamento se estiverem visíveis. Não identifique pessoas pelo rosto. Descreva só o que dá para ver com clareza: se a imagem estiver em branco, escura, muito pequena, borrada ou ilegível, responda apenas "Foto ilegível" e nunca invente o conteúdo.' },
       { role: 'user', content: [
@@ -41,4 +64,4 @@ async function descreverImagem(buffer, mime = 'image/jpeg', contexto = '') {
   return (r.choices[0]?.message?.content || '').trim();
 }
 
-module.exports = { openai, completar, descreverImagem };
+module.exports = { openai, completar, descreverImagem, opcoes, parteFixa, transcrever };

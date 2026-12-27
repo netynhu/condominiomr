@@ -3,7 +3,7 @@ const { db, ok, getConfig } = require('./db');
 const { noCondominio } = require('./contexto');
 const { env } = require('./config');
 const { toFile } = require('openai');
-const { openai, completar, descreverImagem } = require('./ia');
+const { openai, completar, descreverImagem, opcoes, parteFixa, transcrever } = require('./ia');
 const sv = require('./servicos');
 const uazapi = require('./orkesio');
 const { salvarFoto, salvarVideo, LIMITE_VIDEO } = require('./fotos');
@@ -242,6 +242,9 @@ async function executar(nome, args, ctx) {
       return { ok: r.ok, resultado: r.msg };
     }
     case 'fora_do_assunto': {
+      // A IA às vezes marca "obrigado" ou uma regra do prédio como fora do assunto: isso não pode contar para a pausa
+      const engano = naoEhForaDoAssunto(ctx.texto);
+      if (engano) return { ok: true, nao_contou: true, instrucao: engano };
       const r = await registrarForaDoAssunto(morador, args.assunto);
       if (r.bloqueado) ctx.bloqueadoAte = r.ate;
       if (r.vez && r.vez === r.limite - 1) ctx.avisoPausa = r.horas; // o próximo fora do assunto pausa
@@ -399,6 +402,17 @@ function registrarUso(uso) {
 // Urgências (vazamento, incêndio, gás, elevador...) passam mesmo com a pausa.
 const URGENCIA = /urg[êe]n|emerg[êe]n|socorro|inc[êe]ndio|fogo|fuma[çc]a|cheiro de g[áa]s|vazamento|vazando|alagad|inunda|preso no elevador|elevador (parado|preso|travado) com|curto.?circuito|choque|desmai|ferid|assalt|invas|arromba|ladr[ãa]o/i;
 
+const CORTESIA = /^(?:(?:oi+|ola|opa|e ai|bom dia|boa tarde|boa noite|tudo (?:bem|bom|certo)|muito|muitissimo|obrigad[oa]s?|obg|brigad[oa]|valeu|vlw|agradeco|agradecid[oa]|grat[oa]|de nada|ok|okay|blz|beleza|certo|entendi|perfeito|otimo|show|joia|legal|combinado|ta bom|ta|bom|sim|nao|tchau|ate mais|ate logo|por enquanto|e so isso|so isso|era isso|era so isso|pela ajuda|pela atencao|por tudo|mesmo|viu|amem|deus (?:te )?abencoe)\s*)+$/;
+const DO_PREDIO = /\b(condominio|predio|sindic[oa]|portaria|porteiro|zelador|administra(?:cao|dora)|assembleia|regulamento|convencao|regras?|morador(?:es)?|vizinh[oa]s?|apartamento|apto|bloco|torre|andar|corredor|elevador(?:es)?|garagem|vagas?|portao|interfone|piscina|academia|salao|churrasqueira|playground|quadra|reservas?|mudanca|obras?|reforma|barulho|silencio|vazamento|infiltracao|lampada|encomendas?|lixo|recicla\w*|animais|cachorro|boleto|multa|visitantes?|chamados?|reclam\w+|manutenc\w+|gas)\b/;
+
+// Devolve a orientação quando a mensagem é cortesia ou fala do prédio; null quando pode mesmo ser fora do assunto
+function naoEhForaDoAssunto(texto) {
+  const t = String(texto || '').replace(/^\[respondendo em cima de[^\]]*\]\s*/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (CORTESIA.test(t.replace(/[^a-z\s]/g, ' ').trim())) return 'Isto é um cumprimento ou agradecimento, não é fora do assunto. Responda com simpatia, em uma frase curta, sem dizer que só atende assuntos do condomínio.';
+  if (DO_PREDIO.test(t)) return 'A mensagem cita algo do prédio, então não é fora do assunto. Responda pelas regras e documentos, ou use a ferramenta certa; se a resposta não estiver escrita, use perguntar_administracao. Só se for mesmo outro assunto, diga com gentileza que atende apenas o condomínio.';
+  return null;
+}
+
 async function registrarForaDoAssunto(morador, assunto) {
   const cfg = await getConfig();
   const limite = Number(cfg.fora_assunto_limite ?? 3);
@@ -481,17 +495,17 @@ async function responder(morador, texto, { foto = null, video = null, limparMidi
   variavel += '\n\nFORMATOS: áudios chegam transcritos; fotos chegam com a descrição do que aparece; vídeos você não assiste, mas ficam guardados; "[respondendo em cima de ...]" indica que a pessoa respondeu citando uma mensagem anterior: use isso para entender a que ela se refere.';
 
   const mensagens = [
-    { role: 'system', content: await montarParteFixa(cfg) },
+    parteFixa(env.OPENAI_MODEL, await montarParteFixa(cfg)),
     { role: 'system', content: variavel },
     ...anteriores.map((m) => ({ role: m.direcao === 'entrada' ? 'user' : 'assistant', content: m.texto })),
     { role: 'user', content: texto },
   ];
 
-  const ctx = { morador, acoes: [], foto, video, limparMidias };
+  const ctx = { morador, texto, acoes: [], foto, video, limparMidias };
   const tools = FERRAMENTAS.map((f) => ({ type: 'function', function: f }));
 
   for (let volta = 0; volta < 6; volta++) {
-    const r = await openai().chat.completions.create({ model: env.OPENAI_MODEL, messages: mensagens, tools, temperature: 0.4 });
+    const r = await openai().chat.completions.create({ ...opcoes(env.OPENAI_MODEL, { temperatura: 0.4 }), messages: mensagens, tools });
     registrarUso(r.usage);
     const msg = r.choices[0].message;
     if (!msg.tool_calls?.length) {
@@ -559,12 +573,7 @@ function dentroDoLimite(tel) {
 async function transcreverAudio(ids) {
   const { buffer, mime } = await uazapi.baixarMidia(ids);
   const nome = /ogg|opus/.test(mime) ? 'audio.ogg' : 'audio.mp3';
-  const r = await openai().audio.transcriptions.create({
-    file: await toFile(buffer, nome, { type: mime || 'audio/mpeg' }),
-    model: env.OPENAI_TRANSCRIBE_MODEL,
-    language: 'pt',
-  });
-  return (r.text || '').trim();
+  return transcrever(await toFile(buffer, nome, { type: mime || 'audio/mpeg' }));
 }
 
 function guardarPendente(tel, tipo, id) {
@@ -929,4 +938,4 @@ async function avaliarMensagemDoGrupo(morador, texto, grupoMsgId = null) {
     [`🔧 Abrir chamado|abrir_chamado_grupo${grupoMsgId ? `:${grupoMsgId}` : ''}`, 'Não precisa|nao_precisa'], { planoB: 'É só responder aqui.', moradorId: morador.id });
 }
 
-module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, avaliarMensagemDeQuemNaoTemCadastro, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta } };
+module.exports = { receberMensagemPrivada, avaliarMensagemDoGrupo, avaliarMensagemDeQuemNaoTemCadastro, transcreverAudio, _teste: { montarParteFixa, FERRAMENTAS, responder, executar, chamadoParecido, pedidoDeChamadoDoGrupo, semOferta, naoEhForaDoAssunto } };

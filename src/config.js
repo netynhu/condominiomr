@@ -4,6 +4,14 @@ if (!process.env.TZ) process.env.TZ = 'America/Sao_Paulo';
 
 const num = (v, d) => (v === undefined || v === '' || isNaN(Number(v)) ? d : Number(v));
 
+// Modelos que a OpenAI desliga em 14/01/2027 (texto) e 26/02/2027 (áudio). Se a hospedagem ainda tiver
+// o nome antigo na variável, o app usa o substituto em vez de parar de responder.
+const APOSENTADOS = {
+  'gpt-4.1': 'gpt-6-luna', 'gpt-4.1-mini': 'gpt-6-luna', 'gpt-4o': 'gpt-6-luna', 'gpt-4o-mini': 'gpt-6-luna',
+  'gpt-4o-transcribe': 'gpt-transcribe', 'gpt-4o-mini-transcribe': 'gpt-transcribe', 'whisper-1': 'gpt-transcribe',
+};
+const modeloAtual = (nome) => APOSENTADOS[String(nome).trim().replace(/-20\d\d-\d\d-\d\d$/, '')] || String(nome).trim();
+
 const env = {
   APP_URL: (process.env.APP_URL || '').replace(/\/+$/, ''),
   PORT: num(process.env.PORT, 3000),
@@ -17,9 +25,9 @@ const env = {
   ORKESIO_INBOX_ID: process.env.ORKESIO_INBOX_ID || '',
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET || '',
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
-  OPENAI_MODEL: process.env.OPENAI_MODEL || 'gpt-4.1-mini',
-  OPENAI_MODEL_FORTE: process.env.OPENAI_MODEL_FORTE || 'gpt-4.1', // tarefas raras e difíceis (ex.: achar contradições na convenção)
-  OPENAI_TRANSCRIBE_MODEL: process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
+  OPENAI_MODEL: modeloAtual(process.env.OPENAI_MODEL || 'gpt-6-luna'),
+  OPENAI_MODEL_FORTE: modeloAtual(process.env.OPENAI_MODEL_FORTE || 'gpt-6-luna'), // tarefas raras e difíceis (ex.: achar contradições na convenção)
+  OPENAI_TRANSCRIBE_MODEL: modeloAtual(process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-transcribe'),
   ENVIO_INTERVALO_MIN: num(process.env.ENVIO_INTERVALO_MIN, 25),
   ENVIO_INTERVALO_MAX: num(process.env.ENVIO_INTERVALO_MAX, 60),
   ENVIO_HORA_INICIO: num(process.env.ENVIO_HORA_INICIO, 8),

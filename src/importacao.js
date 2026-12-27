@@ -2,7 +2,7 @@
 // no fim, o sistema monta o documento do assistente e a IA sugere horários, regras e contradições.
 const { db, dbGlobal, ok, getConfig, setConfig } = require('./db');
 const { env } = require('./config');
-const { openai } = require('./ia');
+const { openai, opcoes } = require('./ia');
 
 const LIMITE_PAGINAS = 300;
 
@@ -31,8 +31,7 @@ async function salvarPagina(id, pagina, { texto }) {
 async function extrairSugestoes(paginas) {
   const corpo = paginas.map((p) => p.texto).join('\n\n').slice(0, 600000);
   const r = await openai().chat.completions.create({
-    model: env.OPENAI_MODEL,
-    temperature: 0,
+    ...opcoes(env.OPENAI_MODEL, { temperatura: 0 }),
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: `Você analisa a convenção e o regulamento interno de um condomínio residencial brasileiro para configurar o assistente de WhatsApp dos moradores. Leia o documento inteiro e responda SOMENTE com um JSON com estas chaves (use "" quando o documento não disser):
@@ -65,8 +64,7 @@ async function extrairContradicoes(corpo) {
   // Comparar trechos exige um modelo maior (roda uma vez por documento)
   const modelo = env.OPENAI_MODEL_FORTE;
   const r = await openai().chat.completions.create({
-    model: modelo,
-    temperature: 0,
+    ...opcoes(modelo, { temperatura: 0, esforco: 'medium' }),
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: `Você revisa a convenção e o regulamento interno de um condomínio. Procure CONTRADIÇÕES: dois trechos do documento que dão regras diferentes para o mesmo assunto (ex.: a convenção proíbe transportar móveis das 8h às 20h e o regulamento permite mudanças das 8h às 17h).
@@ -86,8 +84,7 @@ Se não houver contradição real, devolva a lista vazia.` },
   if (!lista.length) return [];
   // 2º filtro: checagem curta só com os pares de trechos
   const v = await openai().chat.completions.create({
-    model: modelo,
-    temperature: 0,
+    ...opcoes(modelo, { temperatura: 0, esforco: 'medium' }),
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: 'Para cada item, decida se os dois trechos são uma CONTRADIÇÃO REAL: o morador não consegue obedecer aos dois ao mesmo tempo (horários diferentes para a mesma atividade, um permite e o outro proíbe a mesma coisa, valores diferentes). Se um só detalha, completa, é mais amplo ou fala de outro lugar (área comum x apartamento), NÃO é contradição. Responda só JSON: {"reais": [índices dos itens que são contradição real]}' },

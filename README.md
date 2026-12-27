@@ -39,7 +39,7 @@ Cada prédio tem a sua própria instalação: um app Node.js na Hostinger, um pr
 3. Use um chip exclusivo do prédio. Antes de mandar avisos em massa, deixe o número em uso normal por uma ou duas semanas.
 
 ### 3. OpenAI
-Crie uma chave em platform.openai.com. O modelo é definido em `OPENAI_MODEL` (padrão `gpt-4.1-mini`). Confira se ele ainda está disponível na sua conta e troque se precisar.
+Crie uma chave em platform.openai.com. O modelo é definido em `OPENAI_MODEL` (padrão `gpt-6-luna`). Confira se ele ainda está disponível na sua conta e troque se precisar.
 
 ### 4. Hostinger (Node.js)
 1. No hPanel, crie um app Node.js. Envie o projeto pelo GitHub ou por arquivo .zip (sem a pasta `node_modules` e sem o `.env`).

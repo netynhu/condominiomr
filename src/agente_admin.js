@@ -3,7 +3,7 @@
 // Regra de ouro: nada sai para os moradores sem uma prévia e um "sim" explícito.
 const { db, dbGlobal, ok, getConfig } = require('./db');
 const { env } = require('./config');
-const { openai, completar } = require('./ia');
+const { openai, completar, opcoes } = require('./ia');
 const sv = require('./servicos');
 const { noCondominio } = require('./contexto');
 const { variantesTelefone, normalizarTelefone, dataExtenso, dataHora, localParaISO, hojeParaIA } = require('./util');
@@ -488,7 +488,7 @@ async function responderAdmin(admin, canal, texto, ctx = { admin }) {
     .filter((f) => podeUsar(admin, f.name)).map((f) => ({ type: 'function', function: f }));
   let cobrado = false;
   for (let volta = 0; volta < 8; volta++) {
-    const r = await openai().chat.completions.create({ model: env.OPENAI_MODEL, messages: mensagens, tools, temperature: 0.2 });
+    const r = await openai().chat.completions.create({ ...opcoes(env.OPENAI_MODEL, { temperatura: 0.2 }), messages: mensagens, tools });
     const msg = r.choices[0].message;
     if (!msg.tool_calls?.length) {
       const final = (msg.content || '').trim();
