@@ -93,7 +93,21 @@ async function salvarChecklist(r, etapa, respostas) {
   } else if (problemas) {
     await avisarAdministracao(`🚨 *Check-out do ${r.espaco.nome}* (${quem}): algo piorou durante a reserva.\n${problemas}\n\nCompare as fotos de antes e depois: ${link}`);
   }
+  // Não segura a página do morador: se o WhatsApp falhar, o checklist já está gravado
+  if (r.morador?.ativo) sv.enviar(r.morador.telefone, confirmacao(r, etapa, lista, problemas), r.morador.id).catch((e) => console.error('[reservas] confirmação', e.message));
   return { lista, problemas };
+}
+
+// Mensagem que o morador recebe depois de enviar o check-in ou o check-out
+function confirmacao(r, etapa, lista, problemas) {
+  const fotos = lista.some((it) => it.foto) ? ', com as fotos' : '';
+  const inicio = `✅ ${primeiroNome(r.morador.nome)}, recebi o seu *${ETAPA[etapa]}* de ${r.espaco.nome}.`;
+  if (etapa === 'entrada') {
+    return `${inicio} Está tudo registrado${fotos}.${lista.some((it) => !it.ok) ? ' A administração foi avisada do que você marcou, e fica registrado que já estava assim quando você recebeu o espaço.' : ''}\n\nNo fim da reserva, eu mando aqui o link do *check-out*. Bom proveito!`;
+  }
+  return problemas
+    ? `${inicio} Está tudo registrado${fotos}, e a administração foi avisada do que você marcou. Obrigado por informar!`
+    : `${inicio} Está tudo registrado${fotos}. Obrigado por cuidar do espaço!`;
 }
 
 async function avisarAdministracao(texto) {
