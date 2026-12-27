@@ -28,6 +28,13 @@ const env = {
   OPENAI_MODEL: modeloAtual(process.env.OPENAI_MODEL || 'gpt-6-luna'),
   OPENAI_MODEL_FORTE: modeloAtual(process.env.OPENAI_MODEL_FORTE || 'gpt-6-luna'), // tarefas raras e difíceis (ex.: achar contradições na convenção)
   OPENAI_TRANSCRIBE_MODEL: modeloAtual(process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-transcribe'),
+  // E-mail que manda o relatório mensal de fotos (uma caixa da hospedagem). Sem ele, o resto funciona igual.
+  SMTP_HOST: process.env.SMTP_HOST || 'smtp.hostinger.com',
+  SMTP_PORT: num(process.env.SMTP_PORT, 465),
+  SMTP_USER: (process.env.SMTP_USER || '').trim(),
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  // Só com "1" as fotos vencidas são apagadas (30 dias depois do encerramento e já enviadas por e-mail)
+  FOTOS_EXCLUIR: String(process.env.FOTOS_EXCLUIR || '').trim() === '1',
   ENVIO_INTERVALO_MIN: num(process.env.ENVIO_INTERVALO_MIN, 25),
   ENVIO_INTERVALO_MAX: num(process.env.ENVIO_INTERVALO_MAX, 60),
   ENVIO_HORA_INICIO: num(process.env.ENVIO_HORA_INICIO, 8),

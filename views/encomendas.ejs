@@ -15,8 +15,8 @@
     <% if (!aguardando.length) { %><p class="muted">Nenhuma encomenda na portaria. Registre a próxima ao lado.</p><% } %>
     <div class="lista">
       <% for (const e of aguardando) { const d = dias(e.recebida_em); %>
-        <div class="item" style="align-items:flex-start">
-          <div style="display:flex;gap:12px;align-items:flex-start;min-width:0">
+        <div class="item" style="align-items:flex-start;flex-wrap:wrap">
+          <div style="display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1 1 230px">
             <% if (e.foto) { %><a href="/encomendas/<%= e.id %>/foto" target="_blank" rel="noopener"><img src="/encomendas/<%= e.id %>/foto" alt="Foto da encomenda" width="64" height="64" style="object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a><% } %>
             <div style="min-width:0">
               <b><%= e.unidade ? u.rotuloUnidade(e.unidade) : 'Unidade ?' %></b><%= e.observacao ? ' · ' + e.observacao : '' %>
@@ -24,12 +24,13 @@
               <% if (d >= prazo) { %><span class="tag nova">passou do prazo</span><% } %>
             </div>
           </div>
-          <div class="acoes equipe-acoes">
+          <div class="acoes equipe-acoes" style="flex:0 0 auto">
             <form method="post" action="/encomendas/<%= e.id %>/entregue" data-confirmar="Marcar como entregue ao morador? Os avisos param."><button class="btn peq" type="submit">Entregue</button></form>
             <details class="menu-mais"><summary class="btn sec peq">Mais</summary>
               <div class="acoes" style="margin-top:6px;flex-direction:column;align-items:stretch">
                 <form method="post" action="/encomendas/<%= e.id %>/avisar"><button class="btn sec peq" type="submit" style="width:100%">Avisar de novo</button></form>
                 <form method="post" action="/encomendas/<%= e.id %>/devolvida" data-confirmar="Marcar como devolvida ao remetente?"><button class="btn sec peq" type="submit" style="width:100%">Devolvida</button></form>
+                <% if (usuario.perfil === 'admin') { %><a class="btn sec peq" href="/encomendas/<%= e.id %>/pdf">Baixar PDF</a><% } %>
               </div>
             </details>
           </div>
@@ -41,8 +42,9 @@
     <details style="margin-top:8px"><summary>Últimas retiradas (<%= recentes.length %>)</summary>
       <div class="lista" style="margin-top:8px">
         <% for (const e of recentes) { %>
-          <div class="item"><div><b><%= e.unidade ? u.rotuloUnidade(e.unidade) : 'Unidade ?' %></b><%= e.observacao ? ' · ' + e.observacao : '' %> <span class="tag <%= e.status === 'retirada' ? 'resolvido' : '' %>"><%= rot[e.status] %></span>
-            <div class="small muted">chegou <%= u.dataHora(e.recebida_em) %><%= e.retirada_em ? ' · ' + rot[e.status].toLowerCase() + ' ' + u.dataHora(e.retirada_em) + (e.retirada_por ? ' por ' + e.retirada_por : '') : '' %></div></div></div>
+          <div class="item" style="flex-wrap:wrap"><div style="flex:1 1 180px"><b><%= e.unidade ? u.rotuloUnidade(e.unidade) : 'Unidade ?' %></b><%= e.observacao ? ' · ' + e.observacao : '' %> <span class="tag <%= e.status === 'retirada' ? 'resolvido' : '' %>"><%= rot[e.status] %></span>
+            <div class="small muted">chegou <%= u.dataHora(e.recebida_em) %><%= e.retirada_em ? ' · ' + rot[e.status].toLowerCase() + ' ' + u.dataHora(e.retirada_em) + (e.retirada_por ? ' por ' + e.retirada_por : '') : '' %></div></div>
+            <% if (usuario.perfil === 'admin') { %><div class="acoes" style="flex:0 0 auto"><a class="btn sec peq" href="/encomendas/<%= e.id %>/pdf">PDF</a><% if (e.foto) { %><form method="post" action="/encomendas/<%= e.id %>/guardar"><button class="btn sec peq" type="submit"><%= String(cfg.fotos_guardadas || '').includes('"encomenda:' + e.id + '"') ? 'Guardada' : 'Guardar foto' %></button></form><% } %></div><% } %></div>
         <% } %>
       </div>
     </details>
@@ -60,7 +62,7 @@
       <input type="hidden" name="imagem" id="imagem">
     </div>
     <button class="btn" type="submit">Registrar e avisar o morador</button>
-    <p class="small muted">Todos os moradores cadastrados no apartamento recebem o aviso no WhatsApp.</p>
+    <p class="small muted">Todos os moradores cadastrados no apartamento recebem o aviso no WhatsApp. A foto fica guardada por 30 dias depois da retirada.</p>
   </form>
 </div>
 <script src="/static/foto.js?v=2"></script>

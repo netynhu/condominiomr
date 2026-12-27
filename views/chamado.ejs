@@ -58,6 +58,7 @@
         <button class="btn sec" type="submit">Alterar</button>
       </div>
     </form>
+    <%- include('partials/arquivo', { chave: 'chamado:' + c.id, base: '/chamados/' + c.id, temFoto: Boolean(c.foto || c.video || c.foto_conclusao || historico.some((h) => /^\[midia:/.test(h.acao))) }) %>
     <% } %>
   </div>
 </div>

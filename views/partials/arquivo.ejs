@@ -1,0 +1,9 @@
+<% const guardado = String(cfg.fotos_guardadas || '').includes('"' + chave + '"'); %>
+<div class="card">
+  <h2>Relatório e fotos</h2>
+  <div class="acoes">
+    <a class="btn sec" href="<%= base %>/pdf">Baixar PDF</a>
+    <% if (temFoto) { %><form method="post" action="<%= base %>/guardar"><button class="btn sec" type="submit"><%= guardado ? 'Voltar ao prazo de 30 dias' : 'Guardar fotos' %></button></form><% } %>
+  </div>
+  <p class="small muted"><%= guardado ? 'Estas fotos estão guardadas e não serão apagadas.' : 'As fotos e os vídeos ficam por 30 dias depois do encerramento. Baixe o PDF ou toque em "Guardar fotos" se precisar delas por mais tempo (dano, briga ou seguro).' %></p>
+</div>

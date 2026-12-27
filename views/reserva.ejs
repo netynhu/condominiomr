@@ -22,6 +22,7 @@
                   <span class="tag <%= x.ok ? 'resolvido' : 'nova' %>"><%= x.ok ? 'OK' : 'Problema' %></span>
                   <% if (x.obs) { %><div class="small"><%= x.obs %></div><% } %>
                   <% if (x.foto) { %><a href="/reservas/<%= r.id %>/foto/<%= et %>/<%= i %>" target="_blank" rel="noopener"><img src="/reservas/<%= r.id %>/foto/<%= et %>/<%= i %>" alt="Foto: <%= it.texto %>" width="96" height="72" style="object-fit:cover;border-radius:8px;margin-top:6px;display:block"></a><% } %>
+                  <% if (x.foto_apagada) { %><div class="small muted">Foto apagada depois de 30 dias</div><% } %>
                 <% } %>
               </td>
             <% } %>
@@ -31,6 +32,8 @@
     </table>
   </div>
 </div>
+
+<div style="margin-bottom:16px"><%- include('partials/arquivo', { chave: 'reserva:' + r.id, base: '/reservas/' + r.id, temFoto: [...(r.entrada || []), ...(r.saida || [])].some((x) => x.foto) }) %></div>
 
 <% if (['agendada', 'em_uso'].includes(r.status)) { %>
 <div class="acoes">

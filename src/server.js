@@ -229,6 +229,7 @@ app.use(require('./rotas/operacao'));
 app.use(require('./rotas/encomendas'));
 app.use(require('./rotas/reservas'));
 app.use(require('./rotas/inteligencia'));
+app.use(require('./rotas/arquivo'));
 
 app.use((req, res) => res.status(404).render('erro', { titulo: 'Página não encontrada', mensagem: 'Confira o endereço.' }));
 app.use((err, req, res, next) => {

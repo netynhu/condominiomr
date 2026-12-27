@@ -22,6 +22,11 @@ async function lerFoto(id) {
   return { buffer: Buffer.from(f.dados, 'base64'), mime: f.mime || 'image/jpeg' };
 }
 
+// Apaga um arquivo (prazo das fotos). Se já não existir, segue sem erro.
+async function apagarArquivo(id) {
+  ok(await db.from('fotos').delete().eq('id', id));
+}
+
 // "data:image/jpeg;base64,...." (vinda do celular) -> buffer
 function dataUrlParaBuffer(dataUrl) {
   const m = /^data:(image\/[a-z]+);base64,(.+)$/i.exec(String(dataUrl || ''));
@@ -31,4 +36,4 @@ function dataUrlParaBuffer(dataUrl) {
   return { buffer, mime: m[1].toLowerCase() };
 }
 
-module.exports = { salvarFoto, salvarVideo, lerFoto, dataUrlParaBuffer, LIMITE_VIDEO };
+module.exports = { salvarFoto, salvarVideo, lerFoto, apagarArquivo, dataUrlParaBuffer, LIMITE_VIDEO };

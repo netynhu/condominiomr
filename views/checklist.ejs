@@ -57,6 +57,7 @@
         </div>
       <% }) %>
       <button class="btn" type="submit" id="enviar" style="min-height:52px;font-size:1rem">Enviar <%= etapa === 'entrada' ? 'check-in' : 'check-out' %></button>
+      <% if ((r.espaco.itens || []).some((it) => it.foto)) { %><p class="small muted" style="margin:0">As fotos ficam guardadas por 30 dias depois da reserva.</p><% } %>
       <p class="small muted" id="status" role="status"></p>
     </form>
   <% } %>

@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { env } = require('../config');
 const { enviarBotoes } = require('../servicos');
 const { db, ok, getConfig, setConfig } = require('../db');
-const { normalizarTelefone } = require('../util');
+const { normalizarTelefone, agoraBR } = require('../util');
 const { a, exigir, avisar } = require('./comum');
 
 const admin = exigir('admin');
@@ -393,7 +393,7 @@ router.get('/configuracoes', admin, a(async (req, res) => {
   const equipe = await equipeDoCondominio();
   const papel = (p) => equipe.filter((x) => x.ativo && x.perfil === p);
   const sindicos = papel('sindico').length ? papel('sindico') : papel('admin');
-  res.render('configuracoes', { titulo: 'Configurações', c: await getConfig(), alertas: { sindico: sindicos, zelador: papel('zelador'), portaria: papel('portaria') } });
+  res.render('configuracoes', { titulo: 'Configurações', emailLigado: require('../arquivo').emailLigado(), c: await getConfig(), alertas: { sindico: sindicos, zelador: papel('zelador'), portaria: papel('portaria') } });
 }));
 
 router.post('/configuracoes', admin, a(async (req, res) => {
@@ -412,7 +412,31 @@ router.post('/configuracoes', admin, a(async (req, res) => {
   v.avisar_autor_reclamacao = req.body.avisar_autor_reclamacao === 'on' ? '1' : '0';
   v.sindico_reclamacoes = ['todas', 'reincidencia', 'nenhuma'].includes(req.body.sindico_reclamacoes) ? req.body.sindico_reclamacoes : 'todas';
   v.sindico_reincidencia_minima = String(Math.min(5, Math.max(2, Number(req.body.sindico_reincidencia_minima) || 3)));
+  // Relatório de fotos por e-mail
+  const arq = require('../arquivo');
+  const emails = arq.emailsDe(req.body.fotos_email);
+  const emailRuim = emails.length > 3 || emails.some((e) => !arq.emailValido(e));
+  if (!emailRuim) {
+    v.fotos_email = emails.join(', ');
+    // Endereço novo: o primeiro envio automático é no próximo dia 1º (antes disso, só pelo botão)
+    if (emails.length && !(await getConfig()).fotos_email) v.fotos_email_mes = agoraBR().dataISO.slice(0, 7);
+  }
   await setConfig(v);
+  if (emailRuim) { avisar(req, 'As configurações foram salvas, menos o e-mail do relatório de fotos: confira o endereço (até 3, separados por vírgula).', 'erro'); return res.redirect('/configuracoes#fotos'); }
+  if (req.body.enviar_fotos) {
+    // Com muitas fotos demora: depois de 25 segundos a tela volta e o envio continua
+    const envio = arq.enviarRelatorio().then(async (r) => { await setConfig({ fotos_erro: '' }); return r; });
+    try {
+      const r = await Promise.race([envio, new Promise((s) => { setTimeout(() => s(null), 25000); })]);
+      avisar(req, !r ? 'O relatório está sendo enviado. Confira o e-mail em alguns minutos.' : !r.emails ? 'Não há foto nova de registro encerrado para enviar.'
+        : `Relatório enviado para ${emails.join(', ')}: ${r.registros} registro(s) em ${r.emails} e-mail(s).${r.falta ? ' Ainda há mais: toque de novo para enviar o restante.' : ''}`);
+    } catch (e) {
+      if (!e.recusa) { console.error('[fotos] e-mail', e.message); await setConfig({ fotos_erro: agoraBR().dataISO }); }
+      avisar(req, e.recusa ? e.message : 'O e-mail não saiu. Confira o endereço e tente de novo. Nenhuma foto foi apagada.', 'erro');
+    }
+    envio.catch((e) => console.error('[fotos] e-mail', e.message));
+    return res.redirect('/configuracoes#fotos');
+  }
   avisar(req, 'Configurações salvas.');
   res.redirect('/configuracoes');
 }));
