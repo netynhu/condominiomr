@@ -19,7 +19,7 @@ app.disable('x-powered-by');
 
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/icone-192.png'));
-app.get('/saude', (req, res) => res.json({ ok: true, faltando }));
+app.get('/saude', (req, res) => res.json({ ok: true, faltando, ligado_min: Math.floor(process.uptime() / 60) }));
 // Tutoriais animados de cada perfil (página pública, para compartilhar com a equipe e os moradores)
 app.get('/tutoriais', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'tutoriais.html')));
 

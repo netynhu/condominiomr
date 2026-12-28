@@ -94,7 +94,7 @@ O WhatsApp só entrega mensagens a um endereço público. Para testar o recebime
 - **Número bloqueado:** a Uazapi não é a API oficial do WhatsApp. Os avisos saem um por vez, com intervalo aleatório (`ENVIO_INTERVALO_MIN/MAX`) e só no horário permitido (`ENVIO_HORA_INICIO/FIM`). Não reduza esses valores. Tenha um número reserva.
 - **LGPD:** os dados são do condomínio. A ficha do morador pode ser vista, corrigida e apagada no painel. Excluir um morador apaga a memória e as mensagens dele. Avise no grupo que o assistente lê as mensagens.
 - **Anonimato:** o autor da reclamação fica no banco, mas não aparece em nenhuma tela.
-- **Rotinas automáticas** (fila de avisos, lembretes, véspera de eventos, manutenção) rodam dentro do próprio servidor. Se o app da Hostinger for desligado por inatividade, elas param até o próximo acesso.
+- **Rotinas automáticas** (fila de avisos, lembretes, véspera de eventos, manutenção) rodam dentro do próprio servidor. A Hostinger para o app depois de um tempo sem acesso, e elas param junto. O app visita o próprio endereço a cada 4 minutos para isso não acontecer, e ao ligar recupera o que atrasou. Como garantia, crie no hPanel uma tarefa em **Cron Jobs** a cada 5 minutos: `curl -s https://ENDERECO-DO-APP/saude`. Em `/saude`, `ligado_min` mostra há quantos minutos o app está ligado.
 
 ## Estrutura
 

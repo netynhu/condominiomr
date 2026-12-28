@@ -123,15 +123,28 @@ function porCondominio(nome, fn) {
   };
 }
 
+// A hospedagem para o sistema quando ele fica um tempo sem acesso, e com ele param lembretes, avisos e envios.
+// Uma visita a si mesmo a cada 4 minutos evita isso. Se ele parar mesmo assim, o agendador da hospedagem o acorda (README).
+async function manterLigado() {
+  if (!env.APP_URL.startsWith('https://')) return;
+  await fetch(`${env.APP_URL}/saude`, { signal: AbortSignal.timeout(20000) }).then((r) => r.text()).catch(() => {});
+}
+
 function iniciar() {
   setInterval(seguro('fila', processarFila), 5000);
   setInterval(seguro('lembretes', porCondominio('lembretes', enviarLembretes)), 60000);
   setInterval(seguro('eventos', porCondominio('eventos', lembrarEventos)), 5 * 60000);
   setInterval(seguro('manutencao', porCondominio('manutencao', verificarManutencoes)), 60 * 60000);
-  setInterval(seguro('duvidas', porCondominio('duvidas', lembrarDuvidas)), 30 * 60000);
-  setInterval(seguro('encomendas', porCondominio('encomendas', () => require('./encomendas').cobrarRetiradas())), 30 * 60000);
-  setInterval(seguro('fotos', porCondominio('fotos', () => require('./arquivo').rotina())), 30 * 60000);
-  setInterval(seguro('relatorio', porCondominio('relatorio', () => require('./relatorio').enviarDiario())), 30 * 60000);
+  // De meia em meia hora e também logo depois de ligar: se o servidor ficou parado, o que atrasou sai em seguida
+  const meiaHora = [
+    seguro('duvidas', porCondominio('duvidas', lembrarDuvidas)),
+    seguro('encomendas', porCondominio('encomendas', () => require('./encomendas').cobrarRetiradas())),
+    seguro('fotos', porCondominio('fotos', () => require('./arquivo').rotina())),
+    seguro('relatorio', porCondominio('relatorio', () => require('./relatorio').enviarDiario())),
+  ];
+  for (const r of meiaHora) setInterval(r, 30 * 60000);
+  setTimeout(async () => { for (const r of meiaHora) await r(); }, 40000);
+  setInterval(manterLigado, 4 * 60000);
   setInterval(seguro('reservas', porCondominio('reservas', () => require('./reservas').acompanhar())), 60000);
   setTimeout(seguro('manutencao', porCondominio('manutencao', verificarManutencoes)), 15000);
   console.log('[rotinas] fila de envio, lembretes, eventos e manutenção ativos');

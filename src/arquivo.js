@@ -359,7 +359,7 @@ async function rotina() {
     if (cfg.fotos_falha_avisada !== dataISO.slice(0, 7)) {
       await setConfig({ fotos_falha_avisada: dataISO.slice(0, 7) });
       for (const tel of await require('./duvidas').telefonesDaAdministracao()) {
-        await require('./servicos').enviar(tel, `⚠️ O e-mail com as fotos que completaram ${DIAS} dias não saiu. O que faltou enviar não será apagado, e o sistema vai tentar de novo. Confira o endereço em *Configurações > Fotos e vídeos*.`, null, 'síndico');
+        await require('./servicos').enviar(tel, `⚠️ O e-mail com as fotos que completaram ${DIAS} dias não saiu. O que faltou enviar não será apagado, e o sistema vai tentar de novo. Confira o endereço em *Ajustes do prédio > Fotos e vídeos*.`, null, 'síndico');
       }
     }
   } finally { await setConfig({ fotos_ocupado_ate: '0' }); }
