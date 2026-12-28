@@ -213,11 +213,11 @@ async function checklist() {
     { ok: Boolean(cfg.adm_nome && (cfg.adm_portal || cfg.adm_whatsapp || cfg.adm_telefone || cfg.adm_email)), texto: 'Administradora com contato para boletos e 2ª via', onde: '/configuracoes', obrigatorio: true },
     { ok: Boolean(cfg.regra_lixo || cfg.regra_encomendas || cfg.instrucoes_extras), texto: 'Regras do dia a dia (lixo, encomendas, reservas)', onde: '/configuracoes', obrigatorio: false },
     { ok: manut > 0, texto: 'Últimas manutenções registradas', onde: '/manutencoes', obrigatorio: false },
-    { ok: Boolean(cfg.grupo_jid), texto: 'Grupo dos moradores escolhido', onde: '/whatsapp/grupos', obrigatorio: true },
-    { ok: Boolean(cfg.grupo_convite), texto: 'Link de convite do grupo (para o cadastro dos moradores)', onde: '/configuracoes', obrigatorio: false },
-    { ok: whats === true, texto: 'WhatsApp do assistente conectado', onde: '/whatsapp', obrigatorio: true, dica: 'O ideal é um número exclusivo para o assistente, não o celular pessoal de alguém da equipe.' },
     { ok: Boolean(cfg.ficha_moradores_lista) || json(cfg.ficha_anexos, []).some((x) => x.tipo === 'moradores'), texto: 'Lista dos moradores recebida (nome, WhatsApp e apartamento)', onde: '/implantacao#arquivos', obrigatorio: false },
     { ok: moradores > 0, texto: 'Moradores cadastrados (depois do convite no grupo)', onde: '/moradores', obrigatorio: false },
+    { ok: whats === true, texto: 'WhatsApp do assistente conectado', onde: '/whatsapp', obrigatorio: true, dica: 'Deixe por último: sem as informações acima, o assistente não sabe responder. O ideal é um número exclusivo para ele, não o celular pessoal de alguém da equipe.' },
+    { ok: Boolean(cfg.grupo_jid), texto: 'Grupo dos moradores escolhido', onde: '/whatsapp/grupos', obrigatorio: true },
+    { ok: Boolean(cfg.grupo_convite), texto: 'Link de convite do grupo (para o cadastro dos moradores)', onde: '/configuracoes', obrigatorio: false },
   ];
   return { itens, pronto: itens.filter((i) => i.obrigatorio).every((i) => i.ok), equipeFicha };
 }

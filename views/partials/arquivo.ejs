@@ -10,7 +10,7 @@
   </div>
   <% if (guardado) { %><p class="small muted">Estas fotos estão guardadas e não serão apagadas.</p>
   <% } else { %>
-    <p class="small muted"><% if (!expira) { %>O relatório com fotos expira 30 dias depois do encerramento.<% } else { %>O relatório com fotos <%= expira > new Date() ? 'expira' : 'expirou' %> em <b><%= u.data(expira) %></b>.<% } %> Nessa data, ele vai para o e-mail da administração, e depois as fotos e os vídeos podem ser apagados.</p>
+    <p class="small muted"><% if (!expira) { %>O relatório com fotos expira 30 dias depois do encerramento.<% } else { %>O relatório com fotos <%= expira > new Date() ? 'expira' : 'expirou' %> em <b><%= u.data(expira) %></b>.<% } %> Nessa data, ele vai para o e-mail da administração, e depois as fotos e os vídeos são apagados.<% if (!cfg.fotos_email) { %> <b>Falta cadastrar esse e-mail</b> em <a href="/configuracoes#fotos">Ajustes do prédio</a>. Sem ele, nada é apagado.<% } %></p>
     <% if (temFoto) { %><p class="small muted">Precisa por mais tempo (dano, briga ou seguro)? Toque em "Guardar fotos". Vídeo não cabe no PDF: baixe antes do prazo.</p><% } %>
   <% } %>
 </div>

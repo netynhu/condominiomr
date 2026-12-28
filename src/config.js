@@ -33,8 +33,8 @@ const env = {
   SMTP_PORT: num(process.env.SMTP_PORT, 465),
   SMTP_USER: (process.env.SMTP_USER || '').trim(),
   SMTP_PASS: process.env.SMTP_PASS || '',
-  // Só com "1" as fotos vencidas são apagadas (30 dias depois do encerramento e já enviadas por e-mail)
-  FOTOS_EXCLUIR: String(process.env.FOTOS_EXCLUIR || '').trim() === '1',
+  // As fotos vencidas são apagadas (30 dias depois do encerramento e já enviadas por e-mail), a não ser com "0"
+  FOTOS_EXCLUIR: String(process.env.FOTOS_EXCLUIR || '').trim() !== '0',
   ENVIO_INTERVALO_MIN: num(process.env.ENVIO_INTERVALO_MIN, 25),
   ENVIO_INTERVALO_MAX: num(process.env.ENVIO_INTERVALO_MAX, 60),
   ENVIO_HORA_INICIO: num(process.env.ENVIO_HORA_INICIO, 8),

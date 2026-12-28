@@ -416,7 +416,11 @@ router.post('/configuracoes', admin, a(async (req, res) => {
   const arq = require('../arquivo');
   const emails = arq.emailsDe(req.body.fotos_email);
   const emailRuim = emails.length > 3 || emails.some((e) => !arq.emailValido(e));
-  if (!emailRuim) v.fotos_email = emails.join(', ');
+  if (!emailRuim) {
+    v.fotos_email = emails.join(', ');
+    // Quem recebe mudou: o que ainda está no sistema vai também para o endereço novo antes de ser apagado
+    if (v.fotos_email !== ((await getConfig()).fotos_email || '')) v.fotos_enviadas = '[]';
+  }
   await setConfig(v);
   if (emailRuim) { avisar(req, 'As configurações foram salvas, menos o e-mail do relatório de fotos: confira o endereço (até 3, separados por vírgula).', 'erro'); return res.redirect('/configuracoes#fotos'); }
   if (req.body.enviar_fotos) {

@@ -1,6 +1,6 @@
 // Prazo das fotos e dos vídeos: ficam 30 dias depois do encerramento do chamado, da reserva ou da encomenda.
 // Ao completar o prazo, um PDF com as fotos vai para o e-mail da administração. Só é apagado o que já saiu por
-// e-mail, e só com FOTOS_EXCLUIR=1 na hospedagem.
+// e-mail. Para não apagar nada, FOTOS_EXCLUIR=0 na hospedagem.
 const PDFDocument = require('pdfkit');
 const nodemailer = require('nodemailer');
 const { db, ok, getConfig, setConfig } = require('./db');
@@ -227,7 +227,7 @@ async function enviarLote(lote, cfg, para, vencidos) {
   const texto = [
     vencidos ? `Olá! Passaram ${DIAS} dias do encerramento destes registros do ${cfg.nome_predio}. Segue o relatório com as fotos.`
       : `Olá! Segue o relatório com as fotos dos chamados, das reservas e das encomendas já encerrados do ${cfg.nome_predio}.`,
-    `Guarde este arquivo. No sistema, as fotos e os vídeos ficam por ${DIAS} dias depois do encerramento e podem ser apagados depois deste e-mail.`,
+    `Guarde este arquivo. No sistema, as fotos e os vídeos ficam por ${DIAS} dias depois do encerramento e são apagados depois deste e-mail.`,
     `Neste arquivo: ${lote.length === 1 ? '1 registro' : `${lote.length} registros`}.`,
     videos.length && `Estes registros têm vídeo, que não cabe no PDF. Se quiser guardar, baixe pelo painel:\n${videos.map((v) => `- ${v}`).join('\n')}`,
     'Se precisar que uma foto continue no sistema (dano, briga ou seguro), abra o registro no painel e toque em "Guardar fotos".',
@@ -337,7 +337,7 @@ async function alternarGuardar(chave) {
   return agora;
 }
 
-// Todo dia, das 9h às 20h: manda por e-mail o que completou o prazo e depois apaga (se a exclusão estiver ligada).
+// Todo dia, das 9h às 20h: manda por e-mail o que completou o prazo e depois apaga (a menos que FOTOS_EXCLUIR seja 0).
 // Se o e-mail falhar, nada do que faltou é apagado e a próxima volta tenta de novo.
 async function rotina() {
   const { hora, dataISO } = agoraBR();
