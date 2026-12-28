@@ -416,11 +416,7 @@ router.post('/configuracoes', admin, a(async (req, res) => {
   const arq = require('../arquivo');
   const emails = arq.emailsDe(req.body.fotos_email);
   const emailRuim = emails.length > 3 || emails.some((e) => !arq.emailValido(e));
-  if (!emailRuim) {
-    v.fotos_email = emails.join(', ');
-    // Endereço novo: o primeiro envio automático é no próximo dia 1º (antes disso, só pelo botão)
-    if (emails.length && !(await getConfig()).fotos_email) v.fotos_email_mes = agoraBR().dataISO.slice(0, 7);
-  }
+  if (!emailRuim) v.fotos_email = emails.join(', ');
   await setConfig(v);
   if (emailRuim) { avisar(req, 'As configurações foram salvas, menos o e-mail do relatório de fotos: confira o endereço (até 3, separados por vírgula).', 'erro'); return res.redirect('/configuracoes#fotos'); }
   if (req.body.enviar_fotos) {

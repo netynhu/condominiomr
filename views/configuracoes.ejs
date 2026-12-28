@@ -86,7 +86,7 @@
   <p class="small muted">O morador é avisado quando a encomenda chega e lembrado 1 dia depois, 3 dias depois e a cada 2 dias, até tocar em "Já retirei".</p>
 
   <h2 style="margin-top:8px" id="fotos">Fotos e vídeos</h2>
-  <p class="small muted">As fotos e os vídeos ficam por 30 dias depois de encerrado o chamado, a reserva ou a encomenda. Todo mês, no dia 1º, um PDF com as fotos vai para o e-mail abaixo. Vídeo não cabe no PDF: baixe pelo painel se quiser guardar.</p>
+  <p class="small muted">As fotos e os vídeos ficam por 30 dias depois de encerrado o chamado, a reserva ou a encomenda. Nesse período, baixe o PDF em cada registro. Ao completar 30 dias, o PDF vai para o e-mail abaixo, e só depois as fotos podem ser apagadas. Vídeo não cabe no PDF: baixe pelo painel se quiser guardar.</p>
   <label>E-mail que recebe o relatório de fotos<input name="fotos_email" id="fotos_email" value="<%= c.fotos_email || '' %>" inputmode="email" autocomplete="off" placeholder="sindico@exemplo.com.br"></label>
   <p class="small muted">Até 3 e-mails, separados por vírgula. O relatório tem dados de moradores: use só o e-mail de quem cuida do condomínio.</p>
   <% if (!emailLigado) { %><p class="small muted">O envio por e-mail ainda não foi ligado. Você já pode deixar o endereço salvo e baixar o PDF em cada registro.</p>

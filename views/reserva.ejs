@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<div style="margin-bottom:16px"><%- include('partials/arquivo', { chave: 'reserva:' + r.id, base: '/reservas/' + r.id, temFoto: [...(r.entrada || []), ...(r.saida || [])].some((x) => x.foto) }) %></div>
+<div style="margin-bottom:16px"><%- include('partials/arquivo', { fim: ['concluida', 'cancelada'].includes(r.status) || new Date(r.fim) < new Date() ? r.saida_em || r.fim : null, chave: 'reserva:' + r.id, base: '/reservas/' + r.id, temFoto: [...(r.entrada || []), ...(r.saida || [])].some((x) => x.foto) }) %></div>
 
 <% if (['agendada', 'em_uso'].includes(r.status)) { %>
 <div class="acoes">

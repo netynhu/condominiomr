@@ -28,7 +28,7 @@ const env = {
   OPENAI_MODEL: modeloAtual(process.env.OPENAI_MODEL || 'gpt-6-luna'),
   OPENAI_MODEL_FORTE: modeloAtual(process.env.OPENAI_MODEL_FORTE || 'gpt-6-luna'), // tarefas raras e difíceis (ex.: achar contradições na convenção)
   OPENAI_TRANSCRIBE_MODEL: modeloAtual(process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-transcribe'),
-  // E-mail que manda o relatório mensal de fotos (uma caixa da hospedagem). Sem ele, o resto funciona igual.
+  // E-mail que manda o relatório de fotos ao completar 30 dias (uma caixa da hospedagem). Sem ele, o resto funciona igual.
   SMTP_HOST: process.env.SMTP_HOST || 'smtp.hostinger.com',
   SMTP_PORT: num(process.env.SMTP_PORT, 465),
   SMTP_USER: (process.env.SMTP_USER || '').trim(),

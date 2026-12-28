@@ -1,6 +1,6 @@
 // Prazo das fotos e dos vídeos: ficam 30 dias depois do encerramento do chamado, da reserva ou da encomenda.
-// Antes disso, um PDF com as fotos vai para o e-mail da administração. Só é apagado o que já saiu por e-mail,
-// e só com FOTOS_EXCLUIR=1 na hospedagem.
+// Ao completar o prazo, um PDF com as fotos vai para o e-mail da administração. Só é apagado o que já saiu por
+// e-mail, e só com FOTOS_EXCLUIR=1 na hospedagem.
 const PDFDocument = require('pdfkit');
 const nodemailer = require('nodemailer');
 const { db, ok, getConfig, setConfig } = require('./db');
@@ -21,6 +21,7 @@ const STATUS = {
 
 const recusar = (mensagem) => Object.assign(new Error(mensagem), { recusa: true }); // erro que pode aparecer na tela
 const listaDe = (v) => { try { const l = JSON.parse(v || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+const venceu = (r, agora = Date.now()) => Boolean(r.fim) && agora - new Date(r.fim).getTime() > DIAS * 86400000;
 const guardados = (cfg) => new Set(listaDe(cfg.fotos_guardadas));
 const emailsDe = (texto) => [...new Set(String(texto || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
 const emailValido = (e) => e.length <= 200 && /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(e);
@@ -218,14 +219,15 @@ function correio() {
   return transporte;
 }
 
-async function enviarLote(lote, cfg, para) {
+async function enviarLote(lote, cfg, para, vencidos) {
   const [ano, mes, dia] = agoraBR().dataISO.split('-');
   const { pdf, foraDoPdf } = await gerarPdf(lote, { predio: cfg.nome_predio, titulo: `Relatório de fotos - ${cfg.nome_predio}` });
   const todas = lote.flatMap((r) => r.midias);
   const videos = lote.filter((r) => r.midias.some((m) => m.tipo === 'video')).map((r) => r.titulo);
   const texto = [
-    `Olá! Segue o relatório com as fotos dos chamados, das reservas e das encomendas já encerrados do ${cfg.nome_predio}.`,
-    `Guarde este arquivo. No sistema, as fotos e os vídeos ficam por ${DIAS} dias depois do encerramento.`,
+    vencidos ? `Olá! Passaram ${DIAS} dias do encerramento destes registros do ${cfg.nome_predio}. Segue o relatório com as fotos.`
+      : `Olá! Segue o relatório com as fotos dos chamados, das reservas e das encomendas já encerrados do ${cfg.nome_predio}.`,
+    `Guarde este arquivo. No sistema, as fotos e os vídeos ficam por ${DIAS} dias depois do encerramento e podem ser apagados depois deste e-mail.`,
     `Neste arquivo: ${lote.length === 1 ? '1 registro' : `${lote.length} registros`}.`,
     videos.length && `Estes registros têm vídeo, que não cabe no PDF. Se quiser guardar, baixe pelo painel:\n${videos.map((v) => `- ${v}`).join('\n')}`,
     'Se precisar que uma foto continue no sistema (dano, briga ou seguro), abra o registro no painel e toque em "Guardar fotos".',
@@ -247,8 +249,8 @@ async function enviarLote(lote, cfg, para) {
 }
 
 const enviando = new Set();
-// Manda por e-mail tudo que já encerrou e ainda não foi enviado. Devolve { emails, registros, falta }
-async function enviarRelatorio() {
+// Manda por e-mail o que encerrou e ainda não foi enviado (vencidos: só o que completou o prazo e não está guardado). Devolve { emails, registros, falta }
+async function enviarRelatorio({ vencidos = false } = {}) {
   const id = condominioAtual();
   if (!emailLigado() && !_teste.transporte) throw recusar('O envio de e-mail ainda não foi ligado na hospedagem.');
   const cfg = await getConfig();
@@ -257,10 +259,10 @@ async function enviarRelatorio() {
   if (enviando.has(id)) throw recusar('O relatório já está sendo enviado. Aguarde alguns minutos.');
   enviando.add(id);
   try {
-    const enviadas = new Set(listaDe(cfg.fotos_enviadas));
-    const pendentes = (await comMidia()).filter((r) => r.fim).map((r) => ({ ...r, midias: r.midias.filter((m) => !enviadas.has(m.id)) })).filter((r) => r.midias.length);
+    const enviadas = new Set(listaDe(cfg.fotos_enviadas)); const guardar = guardados(cfg);
+    const pendentes = (await comMidia()).filter((r) => (vencidos ? venceu(r) && !guardar.has(r.chave) : r.fim)).map((r) => ({ ...r, midias: r.midias.filter((m) => !enviadas.has(m.id)) })).filter((r) => r.midias.length);
     let emails = 0; let lote = []; let tamanho = 0; const feitos = new Set();
-    const despachar = async () => { if (!lote.length) return; await enviarLote(lote, cfg, para); emails++; for (const r of lote) feitos.add(r.chave); lote = []; tamanho = 0; };
+    const despachar = async () => { if (!lote.length) return; await enviarLote(lote, cfg, para, vencidos); emails++; for (const r of lote) feitos.add(r.chave); lote = []; tamanho = 0; };
     for (const r of pendentes) {
       let parte = null;
       for (const m of r.midias) {
@@ -286,7 +288,7 @@ async function enviarRelatorio() {
 // Só apaga: encerrado há mais de 30 dias, não guardado, já enviado por e-mail e sem uso em outro registro
 function paraApagar(registros, cfg, agora = Date.now()) {
   const guardar = guardados(cfg); const enviadas = new Set(listaDe(cfg.fotos_enviadas));
-  const vencido = (r) => r.fim && agora - new Date(r.fim).getTime() > DIAS * 86400000 && !guardar.has(r.chave);
+  const vencido = (r) => venceu(r, agora) && !guardar.has(r.chave);
   const emUso = new Set(registros.filter((r) => !vencido(r)).flatMap((r) => r.midias.map((m) => m.id)));
   return registros.filter(vencido).map((r) => ({ ...r, midias: r.midias.filter((m) => enviadas.has(m.id) && !emUso.has(m.id)) })).filter((r) => r.midias.length);
 }
@@ -335,30 +337,32 @@ async function alternarGuardar(chave) {
   return agora;
 }
 
-// Uma vez por mês (dia 1º, das 9h às 20h; se falhar, tenta de novo a cada hora). A limpeza roda uma vez por dia.
+// Todo dia, das 9h às 20h: manda por e-mail o que completou o prazo e depois apaga (se a exclusão estiver ligada).
+// Se o e-mail falhar, nada do que faltou é apagado e a próxima volta tenta de novo.
 async function rotina() {
   const { hora, dataISO } = agoraBR();
   if (hora < 9 || hora >= 20) return;
-  const cfg = await getConfig(); const mes = dataISO.slice(0, 7);
-  if (emailLigado() && emailsDe(cfg.fotos_email).length && cfg.fotos_email_mes !== mes) {
-    try {
-      const r = await enviarRelatorio();
-      await setConfig({ fotos_erro: '', ...(r.falta ? {} : { fotos_email_mes: mes }) });
-    } catch (e) {
-      console.error('[fotos] e-mail', e.message);
-      await setConfig({ fotos_erro: dataISO });
-      if (!e.recusa && cfg.fotos_falha_avisada !== mes) {
-        await setConfig({ fotos_falha_avisada: mes });
-        for (const tel of await require('./duvidas').telefonesDaAdministracao()) {
-          await require('./servicos').enviar(tel, '⚠️ O e-mail mensal com as fotos não saiu. Nenhuma foto que faltou enviar será apagada, e o sistema vai tentar de novo. Confira o endereço em *Configurações > Fotos e vídeos*.', null, 'síndico');
-        }
+  const cfg = await getConfig();
+  if (cfg.fotos_rotina_em === dataISO) return;
+  // Durante uma troca de versão, duas cópias do sistema podem estar abertas: só uma faz o serviço
+  if (Number(cfg.fotos_ocupado_ate || 0) > Date.now()) return;
+  const temEmail = emailLigado() && emailsDe(cfg.fotos_email).length > 0;
+  await setConfig({ fotos_ocupado_ate: String(Date.now() + 25 * 60000) });
+  try {
+    const r = temEmail ? await enviarRelatorio({ vencidos: true }) : { falta: false };
+    await apagarVencidas();
+    await setConfig({ ...(temEmail ? { fotos_erro: '' } : {}), ...(r.falta ? {} : { fotos_rotina_em: dataISO }) });
+  } catch (e) {
+    console.error('[fotos] e-mail', e.message);
+    if (e.recusa) return;
+    await setConfig({ fotos_erro: dataISO });
+    if (cfg.fotos_falha_avisada !== dataISO.slice(0, 7)) {
+      await setConfig({ fotos_falha_avisada: dataISO.slice(0, 7) });
+      for (const tel of await require('./duvidas').telefonesDaAdministracao()) {
+        await require('./servicos').enviar(tel, `⚠️ O e-mail com as fotos que completaram ${DIAS} dias não saiu. O que faltou enviar não será apagado, e o sistema vai tentar de novo. Confira o endereço em *Configurações > Fotos e vídeos*.`, null, 'síndico');
       }
     }
-  }
-  if (env.FOTOS_EXCLUIR && cfg.fotos_limpeza_em !== dataISO) {
-    await setConfig({ fotos_limpeza_em: dataISO });
-    await apagarVencidas();
-  }
+  } finally { await setConfig({ fotos_ocupado_ate: '0' }); }
 }
 
 module.exports = { DIAS, emailsDe, emailValido, emailLigado, pdfDe, enviarRelatorio, paraApagar, apagarVencidas, alternarGuardar, rotina, _teste };
